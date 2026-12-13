@@ -263,15 +263,6 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
   display:block;width:auto;height:auto;max-width:min(278px,31vw,45vh);max-height:min(290px,42vh);
   pointer-events:none;box-shadow:0 -1px 2px #46362940,0 1px 1px #fff;
 }
-#photoPrint::before,#photoPrint::after {content:"";position:absolute;top:0;right:0;transform:translate(50%,-50%)}
-#photoPrint::before {
-  width:10px;height:10px;background:#fff;border-radius:50%;
-  box-shadow:0 0 9px white,0 0 18px 5px var(--accent),0 0 30px 6px var(--accent);
-}
-#photoPrint::after {
-  width:clamp(38px,7vh,65px);aspect-ratio:1;background:white;
-  clip-path:polygon(50% 0,54% 44%,100% 50%,55% 55%,50% 100%,45% 55%,0 50%,45% 45%);
-}
 .sources {display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
 .sources .pill {min-width:0;padding:0 13px;height:34px;font-size:12px}
 #resetSource,#photoStatus {font-size:12px}
