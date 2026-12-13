@@ -604,6 +604,14 @@ window.ChristmasArt = (() => {
       c.translate(128,0);
       disc(c,0,0,63,gradient(c,0,0,63,[[0,color],[.29,color+'71'],[.66,color+'17'],[1,color+'00']]));
     });
+    // Soft reflected colours underneath the fine white threads of the heart.
+    const hues=[['#ffad48','#ffe39c'],['#ff98b8','#d1b7fa'],['#50daa8','#89cfff']];
+    hues[theme].forEach((color,i)=>{
+      c.setTransform(1,0,0,1,832,832+128*i);
+      disc(c,0,0,63,gradient(c,0,0,63,[[0,color],[.34,color+'b0'],[.7,color+'26'],[1,color+'00']]));
+      c.translate(128,0);
+      disc(c,0,0,63,gradient(c,0,0,63,[[0,'#fffaf6'],[.09,color],[.32,color+'67'],[.67,color+'0d'],[1,color+'00']]));
+    });
     return map;
   }
   function backdrop(canvas,theme,w,h,x,y,unit){
@@ -679,13 +687,19 @@ function paintCharms(c,theme){
     clasp(832,-18);
     const heart='M0-20L-13-34-29-38-44-32-53-19-54-4-47 12-29 31 0 55 29 31 47 12 54-4 53-19 44-32 29-38 13-34Z';
     paint(ramp(-22,-35,19,46,'fffefd e3b7c7 fff5f4 b3819a ffe4ec'),heart);
-    paint(ramp(-38,-26,34,35,'ffffff ffe6eb e0acbc f6cdda fff7ed'),'M0-8L-21-22-34-10-27 11 0 35 27 11 34-10 21-22Z');
+    const table='M0-8L-21-22-34-10-27 11 0 35 27 11 34-10 21-22Z';
+    paint(ramp(-16,-14,0,0,'fff9f4 ffddea dd95b3 a46d8e ffe3eb',55),table);
+    paint('#fff2f7a8','M0-8L21-22 12 1Z M-27 11L-11 8 0 35Z M0 35L12 1 27 11Z');
+    paint('#aa668269','M-34-10L-11 8 0-8Z M-11 8L12 1 0 35Z');
     paint('#fffaf8','M-53-19L-29-38-34-10Z M-47 12L-27 11 0 55Z M0-20L21-22 29-38Z M34-10L53-19 47 12Z M0 35L29 31 47 12Z');
     paint('#8d637f','M-54-4L-34-10-47 12Z M-29-38L0-20-21-22Z M0 55L27 11 29 31Z M21-22L44-32 34-10Z');
     paint('#ffdeeb','M-44-32L-34-10-21-22Z M-27 11L-47 12-34-10Z M0-8L21-22 0-20Z M34-10L27 11 47 12Z');
     paint('#fff9f6af','M-34-10L-21-22 0-8-27 11Z M0 35L27 11 7 9Z M34-10L29-38 53-19Z');
     paint('#b8839d80','M0-8L7 9-27 11Z M21-22L7 9 34-10Z M-27 11L0 35 0 55Z');
-    c.lineWidth=2.8;
+    c.lineWidth=1.8;c.strokeStyle='#fff4efc4';c.stroke(new Path2D(table));
+    c.lineJoin='round';
+    c.lineWidth=6;c.strokeStyle='#835970';c.stroke(new Path2D(heart));
+    c.lineWidth=3.6;
     c.strokeStyle=ramp(-38,-27,30,43,'ffffff f1d9c9 b99480 fffbee ffe8d1');
     c.stroke(new Path2D(heart));
     paint('#fff','M-32-41L-28-28-15-25-28-22-32-8-35-22-49-25-35-28Z M0 55L-29 31 0 49 24 34Z');
@@ -923,17 +937,43 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     }
     return tau*(lo+(target-arc[lo])/(arc[hi]-arc[lo]))/heartSamples;
   }
+  // Three ribbons wind through the front and back of the heart. Their
+  // luminous threads and the much wider drifts of dust share this path.
+  function heartPoint(t,band,offset=0,depth=0){
+    const [x,y]=heartCurve(heartAngle(t));
+    const turn=tau*(3*t+band/3)+.53*sin(tau*t+.5);
+    const radius=band<0?1+offset:.833+.144*cos(turn)+offset;
+    const z=band<0?depth:.122*sin(turn)+depth;
+    return {hx:.0295*x*radius,hy:.025-.0295*y*radius,hz:z,arcPos:t,taper:1};
+  }
+  // A veil of stardust curls across the centre and recedes at both ends.
+  function heartVeil(t,v,depth){
+    const a=PI*t,width=sin(a);
+    const curl=2*a+(v<.5?0:PI)+.57*sin(tau*2*v);
+    const y=.071*cos(a)+.055*sin(2*a)-.015;
+    return {hx:.724*t-.343,hy:y+width*(.047*sin(curl)+.068*depth),
+      hz:width*(.139+.06*cos(curl)),arcPos:t,taper:width};
+  }
+  // Precompute the filaments once, without consuming the tree's random seed.
+  const threads=Array.from({length:4},(_,i)=>
+    Array.from({length:760},(_,j)=>heartPoint(j/760,i-1)));
+  for(const v of [0,.5])threads.push(Array.from({length:290},(_,j)=>heartVeil(j/290,v,0)));
   function point(x,y,z,size,id,alpha,isBall=false){
-    const a=rand()*tau, arcPos=rand(), b=heartAngle(arcPos);
-    const r=pow(rand(),.48), q=rand();
-    const heartScale=(q<.35?1-rand()**2*.085:sqrt(rand()))*(isBall ? 0.94:1);
-    const [heartX,heartY]=heartCurve(b);
-    const hr=heartScale*.0295;
-    const p={x,y,z,size,id,alpha,
-      hx:hr*heartX,
-      hy:.036-hr*heartY,
-      hz:jitter()*.22*sqrt(1.02-heartScale),
-      arcPos,heartScale,
+    const a=rand()*tau, arcPos=rand();
+    const r=pow(rand(),.48), q=rand(), v=rand(), depth=jitter();
+    let heartPos;
+    if(q<.215){
+      // Leave a little stardust outside the polished rim.
+      heartPos=heartPoint(arcPos,-1,(q<.058 ? .16:-.092)*v*v,.047*depth);
+    }else if(q<.54){
+      heartPos=heartPoint(arcPos,Math.floor(3*(q-.215)/.325),(v-.5)*.16,.046*depth);
+    }else if(q<.74){
+      heartPos=heartVeil(arcPos,v,depth);
+    }else{
+      // A pair of convex faces gives the interior volume when turned.
+      heartPos=heartPoint(arcPos,-1,sqrt(v)-1,.204*sqrt(1-v)*(q<.87?1:-1)+.036*depth);
+    }
+    const p={x,y,z,size,id,alpha,...heartPos,
       sx:cos(a)*r,sy:sin(a)*r*.57,sz:jitter()*.63,
       phase:rand()*tau,rate:.72+rand()*2.15,
       px:0,py:0,pz:0,ps:0,pa:0};
@@ -1374,6 +1414,34 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       }
     }
   }
+  function heartThreads(u,hc,hs,fit,ct,st,beat){
+    // Reveal only as the particles settle, so no outline flashes through the tree.
+    const fade=clamp((heart-.84)/.16);
+    if(!fade)return;
+    const size=u*fit/510;
+    for(let i=0;i<threads.length;i++){
+      const rim=i===0,veil=i>=4,path=threads[i],glow=i===2||i===4?62:54;
+      const head=(time*(rim ? .087:.058)+.25*i)%1;
+      for(let j=0;j<path.length;j++){
+        const p=path[j],z=p.hz*hc-p.hx*hs,y=p.hy*fit;
+        const f=u/(1-(z*ct-y*st)/3.94);
+        const px=x0+f*(p.hx*hc+p.hz*hs),py=y0+f*(y*ct+z*st);
+        const dist=(head-p.arcPos+1)%1;
+        const wake=clamp(1-dist*7)**3;
+        const sheen=.5+.5*cos(tau*(2*p.arcPos-time*.16+i*.33));
+        const notch=clamp(18*min(p.arcPos,1-p.arcPos));
+        const strength=veil ? .38*p.taper:(rim ? .63:.38+2.1*p.hz)*(.64+.36*notch);
+        const light=fade*strength*(.54+.45*sheen+.53*wake+.14*beat);
+        // A broad wash and a hairline share the same projection as the grains.
+        if(j%3===0)sprite(px,py,(veil?96:60)*size,glow,.114*light);
+        sprite(px,py,(rim?8:veil?12:6)*size,glow+1,(veil ? .33:.74)*light);
+        if(!veil&&j===Math.floor(head*path.length)){
+          sprite(px,py,46*size,glow+1,fade*.87);
+          sprite(px,py,(rim?30:19)*size,19,fade*.86);
+        }
+      }
+    }
+  }
   const parcels=[
     [[-.274,.455,.092,14],[-.207,.45,.116,15],[.242,.451,.097,14],[.305,.478,.082,15],
      [-.14,.485,.085,14],[-.231,.501,.076,14],[.177,.495,.088,15],[.245,.504,.069,14]],
@@ -1412,8 +1480,10 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     const density=clamp(u/530,.76,1.65);
     const extent=clamp(w/unit*.54,.62,1.53);
     // Keep the heart clear of the calligraphy on narrower landscape screens.
-    const heartFit=portrait ? .85:min(.98,.395*w/unit);
-    const hc=cos(sin(angle)*.5)*heartFit,hs=sin(sin(angle)*.5)*heartFit;
+    const beatPhase=time*tau/2.46;
+    const beat=heart&&!reduced ? (.5+.5*cos(beatPhase))**18+.53*(.5+.5*cos(beatPhase-.94))**23:0;
+    const heartFit=(portrait ? .84:min(.966,.386*w/unit))*(1+.026*beat);
+    const hc=cos(sin(angle)*.36)*heartFit,hs=sin(sin(angle)*.36)*heartFit;
     const sc=cos(angle*.45),ss=sin(angle*.45);
     if(gl){
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -1424,6 +1494,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     drawAtmosphere(progress);
     filament(u,ct,st,tree,progress,density);
     if(phase!=='waiting'){
+      if(heart)heartThreads(u,hc,hs,heartFit,ct,st,beat);
       const featherMix=theme===1?clamp((tree-.48)/.52):0;
       if(featherMix)drawFeathers(u,c,s,ct,st,progress,featherMix);
       for(const batch of [lights,baubles]){
@@ -1463,9 +1534,9 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
             let alpha=p.alpha*brightness*reveal*(1+sin(PI*reveal)*.7);
             if(featherMix)alpha*=1-featherMix*(p.id<8 ? .68:p.id<16 ? .6:p.id<24 ? .14:.56);
             if(heart>0){
-              const edge=clamp((p.heartScale-.9)*11);
-              const shimmer=.5+.5*cos(tau*(p.arcPos*3-time*.29));
-              alpha*=1+heart*(edge*(.36+.52*shimmer**5)-.26);
+              const shimmer=.5+.5*cos(tau*(p.arcPos*3-time*.23));
+              const light=p.taper*(.9+1.76*p.hz+.42*shimmer**5+.1*beat);
+              alpha*=1+heart*(light-1);
             }
             if(p.id>=16&&p.id<24){
               const flash=(.5+.5*wave)**5;
