@@ -508,6 +508,61 @@ window.ChristmasArt = (() => {
       c.fillStyle=g;c.fill();c.strokeStyle='#fffde8';c.lineWidth=1.6;c.stroke();
     }
   }
+  // A curved shaft with two unequal vanes. Groups of barbs part at the
+  // edges, with longer, translucent strands coming loose near the base.
+  function feather(c,k){
+    const rng=random(851+k*79),bend=(k%2?1:-1)*(8+6*rng());
+    const shaft=t=>4*bend*t*(1-t);
+    const height=t=>116*t-58;
+    c.save();
+    c.beginPath();c.rect(-62,-62,124,124);c.clip();
+    for(const side of [-1,1]){
+      const width=32+7*rng(),lit=side*bend>0;
+      const silk=c.createLinearGradient(0,-58,0,57);
+      silk.addColorStop(0,'#76506900');
+      silk.addColorStop(.2,lit?'#a47088':'#714861');
+      silk.addColorStop(.57,lit?'#efbacc':'#c58ba7');
+      silk.addColorStop(.87,lit?'#ffe6ef':'#ffdae6');
+      silk.addColorStop(1,'#fff8fb66');
+      const phase=rng()*tau;
+      for(let i=0;i<124;i++){
+        const t=(i+.5)/124;
+        const down=(1-t)**3;
+        const split=Math.sin(26*t+phase)+.68*Math.sin(68*t);
+        const u=t+(1-t)*(.29+.42*t+.044*split+.09*rng());
+        const span=width*Math.sin(u*Math.PI)**.81;
+        const loose=rng()<.31;
+        const reach=side*span*(.83+.086*split+.23*rng()+(loose ? .18:0));
+        const y=height(u)+(rng()-.5)*(3+26*down+8*(1-u))+1.7*split;
+        const x=shaft(u)+reach;
+        const s=shaft(t),v=height(t);
+        const mid=x+side*span*(.11+down*.18),rise=y-(y-v)*.46;
+        // A broad soft base, fading into a much finer strand at the edge.
+        if(!loose){
+          c.beginPath();
+          c.moveTo(s,v);
+          c.bezierCurveTo(s+reach*.42,v+(y-v)*.13,mid,rise,x,y);
+          c.strokeStyle=silk;c.lineWidth=2.3;
+          c.globalAlpha=.36;c.stroke();
+        }
+        c.beginPath();
+        c.moveTo(s,v);
+        const length=loose?6+rng()*12:rng()*5;
+        c.bezierCurveTo(s+reach*.42,v+(y-v)*.13,mid,rise,x-side*length*.31,y+length);
+        c.strokeStyle=rng()<.26?'#6d3e61':i%3?'#fff4f8':'#ffcedf';
+        c.lineWidth=.42+rng()*.61;
+        c.globalAlpha=.13+.62*rng()**2;c.stroke();
+      }
+    }
+    c.globalAlpha=.88;
+    c.beginPath();c.moveTo(-1,-57);
+    c.quadraticCurveTo(2*bend-1,0,0,58);
+    c.quadraticCurveTo(2*bend+1,0,1,-57);
+    const gleam=c.createLinearGradient(0,-58,0,58);
+    gleam.addColorStop(0,'#fff4fa00');gleam.addColorStop(.53,'#ffedf6');gleam.addColorStop(1,'#ffffff55');
+    c.fillStyle=gleam;c.fill();
+    c.restore();
+  }
   function atlas(theme) {
     const map=document.createElement('canvas'),c=map.getContext('2d');
     map.width=map.height=1024;
@@ -531,11 +586,17 @@ window.ChristmasArt = (() => {
       cell(4);
       ornament(c,h,k,theme);
       cell(5);
-      spot([[0,h+'ba'],[.55,h+'c0'],[.79,h+'e5'],[.86,h+'c9'],[1,h+'00']]);
+      if(theme===1)feather(c,k);
+      else spot([[0,h+'ba'],[.55,h+'c0'],[.79,h+'e5'],[.86,h+'c9'],[1,h+'00']]);
       cell(6);star(c,h);
       cell(7);rays(c,h,28,36,59,1.3);rays(c,h,4,63,60,2.5);
     }
     paintCharms(c,theme);
+    if(theme===1){
+      // A small contact shadow separates pale stones from the pale plumage.
+      c.setTransform(1,0,0,1,832,704);
+      disc(c,0,0,63,gradient(c,0,0,63,[[0,'#33192efa'],[.4,'#48263dba'],[1,'#602f5000']]));
+    }
     // Spare atlas cells for the firework grains and their soft halos.
     ['#ffce91','#abcfff','#ffb9db'].forEach((color,i)=>{
       c.setTransform(1,0,0,1,832,320+128*i);
@@ -744,8 +805,9 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       varying mediump vec3 tile;
       void main(){
         gl_Position=vec4(pos.xy*scale.xy+vec2(-1.,1.),0.,1.);
-        gl_PointSize=pos.z*scale.z;
-        tile=vec3(mod(meta.x,8.),floor(meta.x/8.),meta.y);
+        // Feather quads use explicit UVs and store -opacity in place of size.
+        gl_PointSize=max(1.,pos.z*scale.z);
+        tile=pos.z<0. ? vec3(meta,pos.z) : vec3(mod(meta.x,8.),floor(meta.x/8.),meta.y);
       }`));
     gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`
       precision mediump float;
@@ -753,8 +815,9 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       uniform sampler2D sprites;
       void main(){
         // Lines sample a solid tint at the centre of a grain in the first row.
-        vec2 uv=(tile.y>=8. ? vec2(tile.x+.5,.5) : tile.xy+clamp(gl_PointCoord,.008,.992))*.125;
-        gl_FragColor=texture2D(sprites,uv)*tile.z;
+        vec2 uv=tile.xy;
+        if(tile.z>=0.) uv=(tile.y>=8. ? vec2(tile.x+.5,.5) : tile.xy+clamp(gl_PointCoord,.008,.992))*.125;
+        gl_FragColor=texture2D(sprites,uv)*abs(tile.z);
       }`));
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
@@ -792,11 +855,11 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       ctx.drawImage(map,(id%8)*128+1,(id>>3)*128+1,126,126,x-size*.5,y-size*.5,size,size);
     }
   }
-  function commit(additive=true,lines=false){
+  function commit(additive=true,primitive=gl?.POINTS){
     if(!gl)return;
     gl.blendFunc(gl.ONE,additive?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
     gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,count));
-    gl.drawArrays(lines?gl.LINES:gl.POINTS,0,count/5);
+    gl.drawArrays(primitive,0,count/5);
     count=0;
   }
   function resize(){
@@ -955,7 +1018,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
         const a=paths[j],b=paths[j+1],light=min(a.pa,b.pa);
         if(light<.085)continue;
         if(gl){
-          if(count+10>data.length)commit(true,true);
+          if(count+10>data.length)commit(true,gl.LINES);
           vertex(a.px,a.py,1,64+id,opacity*light);
           vertex(b.px,b.py,1,64+id,opacity*light);
         }else if(light>.29){
@@ -963,8 +1026,71 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
         }
       }
       if(ctx)ctx.stroke();
-      else commit(true,true);
+      else commit(true,gl.LINES);
     }
+  }
+  const feathers=[];
+  function plumage(){
+    // A separate seed keeps the arrangement of jewellery and stars intact.
+    const rng=ChristmasArt.random(315);
+    for(let i=1;i<=style.tiers;i++){
+      const t=pow(i/style.tiers,1.16),n=Math.round(6+23*t);
+      const offset=tau*rng();
+      for(let j=0;j<n;j++){
+        const a=offset+tau*(j+.4*rng())/n;
+        const end=t+(rng()-.5)*(.026+.047*t);
+        const span=min(end*.96,(.087+.116*t)*(.78+.42*rng()));
+        const r=radius(t)*(.88+.2*rng()),inner=r*(.46+.16*rng());
+        const sweep=a-.09+.44*(rng()-.5);
+        feathers.push({
+          x:inner*sin(sweep),y:level(end-span),z:inner*cos(sweep),
+          tx:r*sin(a),ty:level(end),tz:r*cos(a),end,span,r,
+          width:(.04+.127*t)*(.8+.37*rng()),
+          tint:.69+.3*rng(),cell:Math.floor(rng()*6),phase:a+8*t,depth:0
+        });
+      }
+    }
+  }
+  // Rotate the projected vane about its root, in the direction of the tip.
+  // All feathers share the same six atlas cells and one alpha-blended draw.
+  function drawFeathers(u,c,s,ct,st,progress,amount){
+    if(amount<=.01||progress<=0)return;
+    commit();
+    if(ctx){ctx.save();ctx.globalCompositeOperation='source-over'}
+    for(const p of feathers){
+      p.front=(p.tz*c-p.tx*s)/p.r;
+      // Back layers first. The tips of each tier overlap the roots below.
+      p.depth=p.front*.26-p.end;
+    }
+    feathers.sort((a,b)=>a.depth-b.depth);
+    for(const p of feathers){
+      const growth=clamp((progress-p.end+p.span*.56)*7);
+      if(!growth)continue;
+      const z=p.z*c-p.x*s,tz=p.tz*c-p.tx*s;
+      const f=u/(1-(z*ct-p.y*st)/3.94),ft=u/(1-(tz*ct-p.ty*st)/3.94);
+      const x=x0+f*(p.x*c+p.z*s),y=y0+f*(p.y*ct+z*st);
+      const breeze=.016*p.span*sin(time*1.48+p.phase);
+      const dx=(x0+ft*(p.tx*c+p.tz*s+breeze)-x)*growth;
+      const dy=(y0+ft*(p.ty*ct+tz*st+breeze*.46)-y)*growth;
+      const half=.5*p.width*ft*growth*(.71+.29*abs(p.front))/max(.001,Math.hypot(dx,dy));
+      const wx=dy*half,wy=-dx*half;
+      const alpha=amount*growth*p.tint*(.21+.66*clamp(.35+.74*p.front));
+      if(gl){
+        const l=(128*p.cell+1)/1024,r=l+126/1024,top=641/1024,bottom=767/1024;
+        vertex(x-wx,y-wy,-alpha,l,top);
+        vertex(x+wx,y+wy,-alpha,r,top);
+        vertex(x+dx-wx,y+dy-wy,-alpha,l,bottom);
+        vertex(x+dx-wx,y+dy-wy,-alpha,l,bottom);
+        vertex(x+wx,y+wy,-alpha,r,top);
+        vertex(x+dx+wx,y+dy+wy,-alpha,r,bottom);
+      }else{
+        ctx.globalAlpha=alpha;
+        ctx.setTransform(2*wx*dpr,2*wy*dpr,dx*dpr,dy*dpr,x*dpr,y*dpr);
+        ctx.drawImage(map,128*p.cell+1,641,126,126,-.5,0,1,1);
+      }
+    }
+    if(ctx)ctx.restore();
+    else commit(false,gl.TRIANGLES);
   }
   function cloud(){
     // Each bough carries a central strand and sprays of descending needles.
@@ -993,10 +1119,11 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     }
   }
   function buildTree(){
-    lights.length=baubles.length=0;
+    lights.length=baubles.length=feathers.length=0;
     for(const links of needles)links.length=0;
     if(theme===2)pine();
     else cloud();
+    if(theme===1)plumage();
     for(let i=0;i<scale*1350;i++){
       const t=sqrt(rand()),a=rand()*tau,r=radius(t)*(.96+rand()**3*.46);
       dust(sin(a)*r,level(t)+jitter()*.028,cos(a)*r,.4+rand()*.29);
@@ -1297,6 +1424,8 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     drawAtmosphere(progress);
     filament(u,ct,st,tree,progress,density);
     if(phase!=='waiting'){
+      const featherMix=theme===1?clamp((tree-.48)/.52):0;
+      if(featherMix)drawFeathers(u,c,s,ct,st,progress,featherMix);
       for(const batch of [lights,baubles]){
         const balls=batch===baubles;
         for(let i=0;i<batch.length;i++){
@@ -1332,6 +1461,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
           } else {
             let sz=p.size*f*density;
             let alpha=p.alpha*brightness*reveal*(1+sin(PI*reveal)*.7);
+            if(featherMix)alpha*=1-featherMix*(p.id<8 ? .68:p.id<16 ? .6:p.id<24 ? .14:.56);
             if(heart>0){
               const edge=clamp((p.heartScale-.9)*11);
               const shimmer=.5+.5*cos(tau*(p.arcPos*3-time*.29));
@@ -1351,7 +1481,10 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       if(theme===2)drawNeedles(clamp(6*tree-5));
       if(ctx) ctx.globalCompositeOperation='source-over';
       baubles.sort((a,b)=>a.pz-b.pz);
-      for(const p of baubles) sprite(p.px,p.py,p.ps,p.id,p.pa);
+      for(const p of baubles){
+        if(featherMix)sprite(p.px+.06*p.ps,p.py+.15*p.ps,p.ps*1.82,46,.68*p.pa*featherMix);
+        sprite(p.px,p.py,p.ps,p.id,p.pa);
+      }
       if(progress>.994&&(tree+scatter)>.001){
         const a=clamp((progress-.994)*6)*(tree+scatter);
         for(const [i,[x,y,size,id]] of parcels[theme].entries()){
