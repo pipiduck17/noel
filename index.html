@@ -275,6 +275,11 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
 }
 .albumStar:is(:hover,:focus-visible,.target) svg {transform:scale(1.29);color:#fff}
 .albumStar:is(:hover,:focus-visible,.target) {background:var(--glass);box-shadow:0 0 0 1px var(--edge),0 0 22px var(--edge)}
+.albumStar.opening::before {
+  content:"";position:absolute;inset:0;border-radius:50%;border:1px solid var(--edge);
+  border-top-color:var(--ink);animation:unfold .85s linear infinite;
+}
+@keyframes unfold {to{transform:rotate(360deg)}}
 #handPointer {
   width:18px;height:18px;margin:-9px;border:1px solid white;border-radius:50%;
   background:var(--glass);box-shadow:0 0 9px var(--accent);
@@ -402,7 +407,7 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
     <h2 id="guideLabel">互动指南</h2>
     <p class="intro-guide">鼠标靠近树顶星时会变成魔法棒。轻点星星，圣诞树便会从上到下亮起。再次轻点树顶星，就能重新施法。</p>
     <h3>星光相册</h3>
-    <p>点「散作繁星」或张开手掌，再轻点漂浮的书本，随机抽一张拍立得。用手势时，收起其他手指，伸出食指瞄准书本。光圈亮起后，快速弯一下食指再伸直，或向镜头轻点一下再收回。对着照片做同样的动作就能收起。</p>
+    <p>点「散作繁星」或张开手掌，再轻点漂浮的书本，随机抽一张拍立得。用手势时，收起其他手指，伸出食指瞄准书本。光圈亮起后，手掌保持不动，食指弯一下再伸直，或向镜头轻点再收回。手机上轻弯食指稍停一下也能选中。对着照片做同样的动作就能收起。</p>
     <p>也可以拖动相框，轻点照片或按 Esc 收起。点「星归枝头」或保持握拳片刻即可回到圣诞树。</p>
     <p>可以选择本机文件夹或多张照片来替换默认相册。照片仅在本页使用，不会上传。</p>
     <div class="sources">
@@ -773,6 +778,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   const rand=ChristmasArt.random(2689);
   const jitter=()=>rand()+rand()+rand()-1.5;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch=matchMedia('(pointer:coarse)').matches;
   const pen=silk.getContext('2d');
   const starY=-.468;
   let starHitY;
@@ -781,7 +787,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     {width:.359,turns:4.25,tiers:12,tone:'#fcdce5',wire:'#ffeaf3',twist:.07},
     {width:.397,turns:3.5,tiers:13,tone:'#bcded8',wire:'#e4f3ff',twist:.045}
   ];
-  let phase='waiting',start=0,style;
+  let phase='waiting',start=0,style,tracking=false;
   const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});
   const ctx=gl?null:canvas.getContext('2d');
   let w,h,x0,y0,unit,dpr,portrait,theme,map,program,texture,buffer,scaleUniform;
@@ -843,6 +849,8 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     theme=id;style=styles[id];map=ChristmasArt.atlas(theme,map);
     uploadAtlas();
     if(unit) ChristmasArt.backdrop(sky,theme,w,h,x0,y0,unit);
+    for(const p of trail)shapeThread(p);
+    for(const p of wire)shapeThread(p);
     lights.length=baubles.length=0;
     for(const links of needles)links.length=0;
     pending=buildTree();
@@ -1099,23 +1107,42 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       point(x,y,z,size,id,.97,true);
     }
   }
-  // Fine grains around the guide line, drawn before the boughs appear.
-  for(let i=0;i<scale*7400;i++){
-    const t=sqrt(rand()),spread=(rand()**3*.049+.003)*(.26+t*.84);
-    trail.push({t,dr:jitter()*spread,dy:jitter()*spread,phase:rand()*tau,
-      size:i%125===0?9+rand()*10:.58+rand()*1.3,id:i%125===0?19:i%7===0?3:i%3,alpha:rand()*.75+.22});
+  // The thread and its grains rotate together. Cache the local geometry once
+  // per theme and rotate it each frame, keeping projection and tilt dynamic.
+  const chunks=160,steps=6;
+  const wire=Array.from({length:chunks*steps+1},(_,i)=>({t:i/(chunks*steps),dr:0,dy:0}));
+  function shapeThread(p){
+    const t=p.t,a=style.turns*tau*t+style.twist*sin(t*13),taper=clamp(t*21);
+    p.s=sin(a);p.c=cos(a);
+    p.r=(radius(t)*(1.134+.047*sin(8*t))+.003+p.dr)*taper;
+    p.y=level(t)+p.dy+.012*t-.011*(1-taper);
+    return p;
   }
-  for(let i=0;i<scale*3200;i++){
-    const a=rand()*tau,r=i%4===0 ? 0.69+jitter()*.005:i%3===0 ? 0.528+jitter()*.012:.1+rand()**.62*.54;
-    floor.push({x:r*sin(a),y:r*cos(a)*.103+jitter()*(i%4===0 ? 0.003:.014),
-      size:i%117===0?5+rand()*7:.5+rand()*1.27,id:i%117===0?19:i%3,
-      alpha:rand()*.62,phase:rand()*tau});
-  }
-  for(let i=0;i<190;i++){
-    const id=i%17===0?19:i%3;
-    snow.push({x:rand(),y:rand(),id,size:id===19?6+rand()*9:.6+rand()**2*1.6,rate:.17+rand(),phase:rand()*tau,alpha:.3+rand()*.55});
+  // The first batch wraps around the complete thread. Fill in its remaining
+  // dust and the glow at the base in the same frame budget as the boughs.
+  function* guideGrains(){
+    for(let i=0;i<scale*7400;i++){
+      const t=sqrt(rand()),spread=(rand()**3*.049+.003)*(.26+t*.84);
+      const dr=jitter()*spread,dy=jitter()*spread,phase=rand()*tau;
+      trail.push(shapeThread({t,dr,dy,ps:sin(phase),pc:cos(phase),
+        size:i%125===0?9+rand()*10:.58+rand()*1.3,id:i%125===0?19:i%7===0?3:i%3,alpha:rand()*.75+.22}));
+      if(i%512===511)yield;
+    }
+    for(let i=0;i<scale*3200;i++){
+      const a=rand()*tau,r=i%4===0 ? 0.69+jitter()*.005:i%3===0 ? 0.528+jitter()*.012:.1+rand()**.62*.54;
+      floor.push({x:r*sin(a),y:r*cos(a)*.103+jitter()*(i%4===0 ? 0.003:.014),
+        size:i%117===0?5+rand()*7:.5+rand()*1.27,id:i%117===0?19:i%3,
+        alpha:rand()*.62,phase:rand()*tau});
+      if(i%512===511)yield;
+    }
+    for(let i=0;i<190;i++){
+      const id=i%17===0?19:i%3;
+      snow.push({x:rand(),y:rand(),id,size:id===19?6+rand()*9:.6+rand()**2*1.6,rate:.17+rand(),phase:rand()*tau,alpha:.3+rand()*.55});
+    }
   }
   setTheme(initialTheme??0);resize();
+  let guide=guideGrains();
+  for(let i=0;i<3;i++)guide.next();
   let mode='tree',angle=0,rotation=0,velocity=0,zoom=1,goalZoom=1,tilt=0,goalTilt=0;
   let scatter=0,heart=0,time=0,locked=false,hold=0;
   const approach=(v,goal,t)=>abs(v-goal)<.0005?goal:v+(goal-v)*t;
@@ -1258,44 +1285,48 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   // tip of the spell and the final garland. Hide the rear turns as it fills.
   function filament(u,ct,st,tree,progress,density){
     if(tree<.005)return;
-    const spin=angle+1.8, turns=style.turns*tau;
+    const spin=angle+1.8,ss=sin(spin),cs=cos(spin);
     const fade=clamp(progress*1.6);
-    const target={x:0,y:0,z:0};
-    function project(t,dr=0,dy=0){
-      const a=turns*t+spin+style.twist*sin(t*13);
-      // Thread the first turn into the star even as the tree rotates.
-      const taper=clamp(t*21);
-      const r=(radius(t)*(1.134+.047*sin(8*t))+.003+dr)*taper;
-      const z=r*cos(a),y=level(t)+dy+.012*t-.011*(1-taper);
-      const f=u*tree/(1-(z*ct-y*st)/3.94);
-      target.x=x0+f*r*sin(a);
-      target.y=y0+f*(y*ct+z*st);
-      target.z=cos(a);
+    const ps=sin(time*1.5),pc=cos(time*1.5);
+    const moving={},target={x:0,y:0,z:0};
+    function projectPoint(p){
+      const facing=p.c*cs-p.s*ss,z=p.r*facing;
+      const f=u*tree/(1-(z*ct-p.y*st)/3.94);
+      target.x=x0+f*p.r*(p.s*cs+p.c*ss);
+      target.y=y0+f*(p.y*ct+z*st);
+      target.z=facing;
       return target;
     }
+    function project(t,dr=0,dy=0){
+      moving.t=t;moving.dr=dr;moving.dy=dy;
+      return projectPoint(shapeThread(moving));
+    }
     for(const p of trail){
-      const {x,y,z}=project(p.t,p.dr,p.dy);
-      const pulse=.71+.29*sin(p.phase+time*1.5);
+      const {x,y,z}=projectPoint(p);
+      const pulse=.71+.29*(p.ps*pc+p.pc*ps);
       const strength=(.62+.36*z)*pulse*tree*(1-.65*fade);
       sprite(x,y,p.size*density,p.id,strength*p.alpha);
     }
+    // Share projected endpoints between the glow and the narrow stroke.
+    for(const p of wire){
+      const {x,y,z}=projectPoint(p);
+      p.px=x;p.py=y;p.pz=z;
+    }
     pen.save();
     pen.lineCap='round';
-    const chunks=160;
     // A soft halo under a hairline creates a luminous thread without large flares.
     for(let pass=0;pass<2;pass++){
       pen.lineWidth=pass?max(.8,density*1.24):max(2,density*3.75);
       pen.strokeStyle=pass?style.wire:style.tone;
-      let {x,y}=project(0);
+      let point=wire[0];
       for(let i=0;i<chunks;i++){
         const t=i/chunks;
-        pen.beginPath();pen.moveTo(x,y);
-        for(let j=1;j<=6;j++){
-          project(t+j/(chunks*6));
-          x=target.x;y=target.y;
-          pen.lineTo(x,y);
+        pen.beginPath();pen.moveTo(point.px,point.py);
+        for(let j=1;j<=steps;j++){
+          point=wire[i*steps+j];
+          pen.lineTo(point.px,point.py);
         }
-        const behind=(1-target.z)*.5;
+        const behind=(1-point.pz)*.5;
         const grown=clamp((progress-t)*10);
         const brightness=(1-(.69+.29*grown)*behind)*(1-.16*grown);
         pen.globalAlpha=tree*brightness*(pass ? .99:.13)*(1-(theme===2 ? .63:theme===0 ? .31:0)*grown);
@@ -1340,7 +1371,12 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     if(document.hidden||contextLost)return;
     // A newly opened tab can report zero layout size on its first frame.
     if(!unit){resize();if(!unit)return}
-    if(painted&&now-last<(reduced&&!bursts.length&&scatter===+(mode==='scatter')&&heart===+(mode==='heart')&&!locked?40:12))return;
+    // Leave room for camera decoding and inference on touch devices. Keep
+    // full-rate frames for dragging, zooming and transitions between shapes.
+    const idle=!pending&&!locked&&!bursts.length&&phase!=='casting'&&zoom===goalZoom&&tilt===goalTilt&&
+      scatter===+(mode==='scatter')&&heart===+(mode==='heart')&&abs(velocity)<.01;
+    const interval=idle&&reduced?40:idle&&touch&&(phase==='waiting'||tracking)?30:12;
+    if(painted&&now-last<interval)return;
     // The first frame only needs the star and its guide. After it paints,
     // leave most of each frame for animation, camera work and touch input.
     if(painted&&pending){
@@ -1348,7 +1384,9 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       const deadline=performance.now()+(casting?5:2);
       let branches=casting?64:32;
       do {
-        if(pending.next().done){pending=null;break}
+        if(guide){
+          if(guide.next().done)guide=null;
+        }else if(pending.next().done){pending=null;break}
       }while(--branches&&performance.now()<deadline);
     }
     const dt=min(.07,(now-last)*.001);
@@ -1489,6 +1527,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   requestAnimationFrame(frame);
   return {
     setTheme,burst,dustTrail,
+    setTracking(active){tracking=active},
     restart(){
       mode='tree';locked=false;angle=rotation=velocity=heart=scatter=tilt=goalTilt=hold=0;
       zoom=goalZoom=1;bursts.length=0;
@@ -1704,10 +1743,11 @@ window.createMusic = function createMusic() {
 (() => {
   'use strict';
 
-  // Only a click on “开启手势” starts downloads. All sources must yield the
-  // same upstream bytes, including the loader that MediaPipe runs as a script.
+  // The small JS files can load during casting. Only an explicit request
+  // starts the large binaries and the camera. Verify every source equally.
   const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/';
   const digests = {
+    'hand-mobile.bin': 'OBf41l0FqMua+tDY3B732ORZ46WiK0WnsJE0u+VaGxQ=',
     'hand.bin': '+8KjAIDDxVcJO13fwzRpgTLrNBBEzO4yLM+LzzYHzeE=',
     'vision.js': '538oH5YZFQ2TcCPDVbrhcOkSDjueQ/HiOip77gcZdmk=',
     'vision_wasm_internal.js': 'lEDPDMDOohgA4xWB7DKu7cxfv530UJeWu8fT+Z5Sq5w=',
@@ -1730,9 +1770,12 @@ window.createMusic = function createMusic() {
     const heartbeat = () => { clearTimeout(timer); timer = setTimeout(abort, 12000); };
     signal.addEventListener('abort', abort, {once:true});
     try {
-      heartbeat();
+      // Switch a completely unresponsive endpoint sooner. Once data starts
+      // arriving allow slower mobile connections to continue making progress.
+      timer = setTimeout(abort, 5500);
       const response = await fetch(url, {signal:request.signal, cache:'force-cache'});
       if (!response.ok) throw Error('HTTP ' + response.status);
+      heartbeat();
       const length = Number(response.headers.get('Content-Length'));
       let stream = response.body;
       if (stream && typeof TransformStream === 'function') {
@@ -1754,7 +1797,7 @@ window.createMusic = function createMusic() {
     }
   }
 
-  async function asset(name, signal, progress) {
+  async function asset(name, signal, progress, cacheOnly=false) {
     const base = /^\/noel(?:\/|$)/.test(location.pathname) ? '/noel/' : './';
     const key = new URL(base + 'hands-v1/' + name, location.href).href;
     const binary = name.endsWith('.bin');
@@ -1768,6 +1811,7 @@ window.createMusic = function createMusic() {
         return bytes;
       }
     } catch { /* Storage may be unavailable in private browsing. */ }
+    if (cacheOnly) return null;
     const candidates = [];
     if (location.protocol !== 'file:' && (!binary || typeof DecompressionStream === 'function')) {
       candidates.push([key, binary]);
@@ -1775,7 +1819,7 @@ window.createMusic = function createMusic() {
     if (name === 'hand.bin') {
       candidates.push(['https://cdn.jsdelivr.net/npm/ptmaker-vision-models@1.0.0/hand_landmarker.task'],
         ['https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task']);
-    } else {
+    } else if (name !== 'hand-mobile.bin') {
       const file = name === 'vision.js' ? 'vision_bundle.mjs' : 'wasm/' + name.replace('.bin', '.wasm');
       candidates.push([cdn + file], [cdn.replace('cdn.jsdelivr.net/npm', 'unpkg.com') + file]);
     }
@@ -1794,44 +1838,85 @@ window.createMusic = function createMusic() {
   }
 
   const blobURL = (bytes, type='text/javascript') => URL.createObjectURL(new Blob([bytes], {type}));
-  let runtime;
-  async function files(signal, progress) {
-    if (!runtime) {
-      const url = blobURL(await asset('vision.js', signal, n => progress(n * .02)));
-      try { runtime = await import(url); }
-      finally { URL.revokeObjectURL(url); }
-    }
-    const paths = await runtime.FilesetResolver.forVisionTasks('wasm');
-    const name = paths.wasmLoaderPath.split('/').pop().slice(0, -3);
-    return Promise.all([
-      asset(name + '.js', signal, () => {}),
-      asset(name + '.bin', signal, value => progress(.02 + .98 * value))
+  // Pick the same binary as MediaPipe's resolver without first waiting for a
+  // network fetch, module import and asynchronous feature detection.
+  function binaryName() {
+    const probe = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+    return WebAssembly.validate(probe) ? 'vision_wasm_internal' : 'vision_wasm_nosimd_internal';
+  }
+  let scripts, staging;
+  async function javascript(signal) {
+    const name = binaryName();
+    const [module, loader] = await Promise.all([
+      asset('vision.js', signal, () => {}),
+      asset(name + '.js', signal, () => {})
     ]);
+    const url = blobURL(module);
+    try { return {runtime:await import(url), loader}; }
+    finally { URL.revokeObjectURL(url); }
+  }
+  function loadScripts(signal) {
+    if (!scripts) {
+      const task = javascript(signal);
+      scripts = task;
+      task.catch(() => { if (scripts === task) scripts = null; });
+      signal.addEventListener('abort', () => { if (scripts === task) scripts = null; }, {once:true});
+    }
+    return scripts;
+  }
+  function prefetch() {
+    const net = navigator.connection;
+    if (scripts || document.hidden || !window.isSecureContext || !navigator.mediaDevices?.getUserMedia ||
+        !window.crypto?.subtle || !window.WebAssembly || net?.saveData ||
+        ['slow-2g','2g','3g'].includes(net?.effectiveType)) return;
+    staging = new AbortController();
+    loadScripts(staging.signal).catch(() => {});
+  }
+
+  async function handModel(signal, progress, mobile) {
+    if (mobile) {
+      // Keep a verified full model from an earlier visit instead of charging
+      // returning phone users a second download just to replace it.
+      const existing = await asset('hand.bin', signal, progress, true);
+      if (existing) return {bytes:existing, lite:false};
+      try {
+        const bytes = await asset('hand-mobile.bin', signal, progress);
+        return {bytes, lite:true};
+      } catch (error) {
+        if (signal.aborted) throw error;
+      }
+    }
+    return {bytes:await asset('hand.bin', signal, progress), lite:false};
   }
 
   // The Emscripten loader uses a global factory, so two creations must never
   // overlap, even if a user cancels and immediately starts a second session.
   let initializing = Promise.resolve();
+  let useFullModel = false;
   async function createDetector(signal, notify) {
+    const mobile = !useFullModel && matchMedia('(pointer:coarse)').matches &&
+      location.protocol !== 'file:' && typeof DecompressionStream === 'function';
     let modelPart = 0, runtimePart = 0, percent = -1;
     function update() {
-      const value = Math.floor(modelPart * 65 + runtimePart * 34);
+      const weight = mobile ? 55 : 65;
+      const value = Math.floor(modelPart * weight + runtimePart * (99 - weight));
       if (value <= percent) return;
       percent = value;
       notify('正在加载手势识别 ' + percent + '%');
     }
-    const [model, [script, wasm]] = await Promise.all([
-      asset('hand.bin', signal, n => { modelPart = n; update(); }),
-      files(signal, n => { runtimePart = n; update(); })
+    const [model, {runtime, loader}, wasm] = await Promise.all([
+      handModel(signal, n => { modelPart = n; update(); }, mobile),
+      loadScripts(signal),
+      asset(binaryName() + '.bin', signal, n => { runtimePart = n; update(); })
     ]);
-    notify('正在初始化手势识别…', true);
-    const task = initializing.then(async () => {
+    async function initialize(bytes) {
       if (signal.aborted) return;
-      const wasmLoaderPath = blobURL(script), wasmBinaryPath = blobURL(wasm, 'application/wasm');
+      notify('正在初始化手势识别…', true);
+      const wasmLoaderPath = blobURL(loader), wasmBinaryPath = blobURL(wasm, 'application/wasm');
       try {
         const canvas = document.createElement('canvas');
         return await runtime.HandLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
-          baseOptions:{modelAssetBuffer:new Uint8Array(model)}, canvas, runningMode:'VIDEO', numHands:2,
+          baseOptions:{modelAssetBuffer:new Uint8Array(bytes)}, canvas, runningMode:'VIDEO', numHands:2,
           // The two palms partially occlude each other when the fingertips meet.
           minHandDetectionConfidence:.34, minHandPresenceConfidence:.35, minTrackingConfidence:.45
         });
@@ -1840,6 +1925,16 @@ window.createMusic = function createMusic() {
       } finally {
         URL.revokeObjectURL(wasmLoaderPath);
         URL.revokeObjectURL(wasmBinaryPath);
+      }
+    }
+    const task = initializing.then(async () => {
+      try { return await initialize(model.bytes); }
+      catch (error) {
+        if (!model.lite || signal.aborted) throw error;
+        useFullModel = true;
+        notify('正在切换兼容模型…');
+        const full = await asset('hand.bin', signal, n => notify('正在加载兼容模型 ' + Math.floor(99*n) + '%'));
+        return initialize(full);
       }
     });
     initializing = task.then(() => {}, () => {});
@@ -1916,6 +2011,7 @@ window.createMusic = function createMusic() {
     return {
       x: clamp(1 - center(image, 'x')), y: clamp(center(image, 'y')),
       tipX: clamp(1 - image[8].x), tipY: clamp(image[8].y),
+      indexReach: span(projected[5], projected[8]) / Math.max(.001, palmScale),
       gesture, hands, indexCurl, indexDepth, othersFolded, palmScale, openness
     };
   }
@@ -1962,7 +2058,7 @@ window.createMusic = function createMusic() {
       onHand(null);
       onStatus(message ? 'error' : 'off', message);
     }
-    window.addEventListener('pagehide', () => { stop(); evict(); });
+    window.addEventListener('pagehide', () => { stop(); evict(); staging?.abort(); });
 
     async function openCamera(s) {
       s.cameraTimer = setTimeout(() => {
@@ -2000,6 +2096,7 @@ window.createMusic = function createMusic() {
         const detector = await createDetector(s.controller.signal, (message, initializing) => {
           if (active !== s) return;
           s.progress = message;
+          clearTimeout(s.initTimer);
           if (initializing) {
             s.initTimer = setTimeout(() => {
               if (active === s) stop('初始化超时，请关闭其他使用相机的页面后重试');
@@ -2082,7 +2179,7 @@ window.createMusic = function createMusic() {
       }
       if (active === s) s.frame = requestAnimationFrame(sample);
     }
-    return {start, stop:() => stop()};
+    return {start, prefetch, stop:() => stop()};
   };
 })();
 
@@ -2099,7 +2196,7 @@ window.createAlbum = function createAlbum(options){
   const positions=[[-.29,-.26], [.30,-.15], [-.22,.14], [.19,.32]];
   const albumType=new URLSearchParams(location.search).get('type')==='zcn'?'zcn':'default';
   const prefix='photos/'+albumType+'/';
-  let selection=null,last=null,serial=0;
+  let selection=null,last=null,serial=0,opening=-1;
   let ready=false,spacing=0,photo=null,drag=null,dragged=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -2119,17 +2216,26 @@ window.createAlbum = function createAlbum(options){
     }
     return [];
   }
+  function pending(i){
+    if(i===opening)return;
+    stars[opening]?.classList.remove('opening');
+    opening=i;
+    stars[opening]?.classList.add('opening');
+    options.onLoading?.(i>=0);
+  }
   function close(){
     serial++;
+    pending(-1);
     clearAim();
     photo=drag=null;
     print.hidden=true;
     print.replaceChildren();
   }
   async function pick(i){
-    if(root.hidden||!ready||i<0)return;
+    if(root.hidden||!ready||i<0||opening===i)return;
     close();
     const id=serial;
+    pending(i);
     const source=await sources();
     if(id!==serial)return;
     const pool=source.filter(p=>p!==last);
@@ -2159,9 +2265,11 @@ window.createAlbum = function createAlbum(options){
       print.append(img);
       print.style.opacity='0';
       print.hidden=false;
+      pending(-1);
       onOpen(x,y);
       return;
     }
+    pending(-1);
     toast('没有可显示的照片，请在互动指南中选择照片文件夹');
   }
   // A short tap dismisses the print. Dragging moves the centre of its drift.
@@ -2242,9 +2350,11 @@ window.createAlbum = function createAlbum(options){
   const books=stars.map(()=>({x:0,y:0}));
   const frameTarget=books.length;
   let target=-1,handX,handY,rest=null,press=null,cooldown=0,lastTime=0,lastPoint=0;
-  let left,right,top,bottom,radius;
+  const touch=matchMedia('(pointer:coarse)').matches;
+  let left,right,top,bottom,radius,phone=false;
   function frame(x,y,u,time,angle,amount,portrait){
     if(root.hidden)return;
+    phone=portrait||touch;
     ready=amount>.42;
     const span=Math.min(u,innerWidth*(portrait?1.12:.52),innerHeight*.82);
     spacing+=(Number(!print.hidden)-spacing)*(reduced?1:.16);
@@ -2310,63 +2420,84 @@ window.createAlbum = function createAlbum(options){
     movePointer();
   }
 
-  // Aim with a straight index finger. Freeze the target BEFORE a bend or
-  // forward tap moves the fingertip, then click once on release.
+  // A single low-confidence frame during a bend should not move the target.
+  // Explicit resets (leaving the album, closing the camera) still clear it.
+  function missed(now){
+    if(rest&&now-lastTime<=(phone?235:140))return true;
+    clearAim();
+    return false;
+  }
+  function activate(now){
+    const i=target;
+    cooldown=now+450;
+    if(i===frameTarget)close();
+    else pick(i);
+    return i===frameTarget?'已收起':'已选取';
+  }
   function aim(hand,now=performance.now()){
     if(!hand||hand.hands!==1||!ready||root.hidden||hand.gesture==='open'||hand.gesture==='heart'){
       clearAim();
       return '';
     }
-    if(now-lastTime>280)clearAim();
+    if(opening>=0)return '照片加载中';
+    if(now-lastTime>(phone?380:280))clearAim();
+    if(!hand.othersFolded){
+      return missed(now)?'保持瞄准':'';
+    }
     lastTime=now;
-    const {indexCurl:curl,indexDepth:depth,palmScale:scale}=hand;
+    const {indexCurl:curl,indexDepth:depth,indexReach:length,palmScale:scale}=hand;
     const pointing=hand.gesture==='point';
-    if(rest&&!press&&now>=cooldown&&now-rest.since>=90&&hand.othersFolded){
-      const bent=curl>.41&&curl-rest.curl>.23;
+    if(rest&&!press&&now>=cooldown){
       const steady=Math.hypot(hand.x-rest.x,hand.y-rest.y)<.075;
+      const change=curl-rest.curl;
+      const shortened=steady&&rest.length>.45&&length<rest.length*.78;
+      const bent=(curl>.39&&change>.16)||(shortened&&change>.1);
       const poke=steady&&depth-rest.depth>.22;
-      const reach=steady&&scale>rest.scale*1.14;
-      if(bent||poke||reach){
-        press={start:now,bent,poke,reach};
+      const reach=steady&&scale>rest.scale*1.14&&now-rest.since>=90;
+      if((phone||now-rest.since>=90)&&(bent||poke||reach)){
+        press={start:now,bent,poke,fist:false};
         pointer.classList.add('pressing');
+      }else if(phone&&steady&&change>.11&&curl>.24&&now-lastPoint<480){
+        // Lock before the moving fingertip falls onto the next book.
+        return '弯一下食指';
       }
     }
     if(press){
       const age=now-press.start;
-      if(age>590||!hand.othersFolded){
+      if(hand.gesture==='fist')press.fist=true;
+      if(age>(phone&&!press.fist?950:590)){
         clearAim();
         return '';
       }
-      const released=press.bent?curl<Math.max(.30,rest.curl+.08):
+      // A sustained partial curl on a phone counts as a tap without needing
+      // a perfectly straight release frame. A possible fist must reopen.
+      if(phone&&press.bent&&!press.fist&&hand.gesture==='neutral'&&
+          age>=100&&curl>.44&&curl-rest.curl>.16)return activate(now);
+      const released=press.bent?curl<Math.max(.33,rest.curl+.1):
         press.poke?depth<rest.depth+.13:scale<rest.scale*1.08;
-      if(pointing&&released&&age>=40){
-        const i=target;
-        cooldown=now+450;
-        if(i===frameTarget)close();
-        else pick(i);
-        return i===frameTarget?'已收起':'已选取';
-      }
+      if(pointing&&released&&age>=32)return activate(now);
       return press.bent?'再伸直食指':'收回指尖';
     }
     // Crossing the angle threshold can produce a few neutral frames.
     if(!pointing){
-      if(rest&&hand.othersFolded&&hand.gesture==='neutral'&&now-lastPoint<180)return '弯一下食指';
+      if(rest&&hand.gesture==='neutral'&&now-lastPoint<(phone?480:180))return '弯一下食指';
       clearAim();return '';
     }
     lastPoint=now;
     trackTip(hand);
     if(target<0)return '食指瞄准书本';
-    if(!rest)rest={curl,depth,scale,x:hand.x,y:hand.y,since:now};
+    if(!rest)rest={curl,depth,scale,length,x:hand.x,y:hand.y,since:now};
     else {
       rest.curl+=.18*(curl-rest.curl);
       rest.depth+=.18*(depth-rest.depth);
       rest.scale+=.18*(scale-rest.scale);
+      if(length!=null)rest.length+=.18*(length-rest.length);
       rest.x+=.25*(hand.x-rest.x);rest.y+=.25*(hand.y-rest.y);
     }
     return target===frameTarget?'弯指收起':'弯指抽照片';
   }
   return {
-    frame,aim,close,
+    frame,aim,missed,close,
     isOpen:()=>!print.hidden,
     aimed:()=>target>=0,
     setActive(active){
@@ -2408,21 +2539,25 @@ window.createAlbum = function createAlbum(options){
     $('#toast').classList.add('show');
     toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),ms);
   }
-  const album=createAlbum({toast,onOpen(x,y){
+  let loadingHint='',photoLoading=false;
+  const album=createAlbum({toast,onLoading(loading){
+    photoLoading=loading;
+    updateHint();
+  },onOpen(x,y){
     scene.burst(x,y,22);
     music.sparkle(3);
   }});
-  let loadingHint='';
   function updateHint(){
     const status=tracking==='loading'?loadingHint:
       tracking==='ready'?'张手散开　·　握拳聚拢　·　双手比心':instructions;
-    $('#instruction').textContent=mode==='scatter'&&tracking!=='loading'?
-      (tracking==='ready'?'食指瞄准书本　·　弯一下再伸直　·　握拳返回':'轻点漂浮的书本，随机抽一张照片'):status;
+    $('#instruction').textContent=photoLoading?'正在展开照片…':mode==='scatter'&&tracking!=='loading'?
+      (tracking==='ready'?'食指瞄准书本　·　光圈亮起后弯指　·　握拳返回':'轻点漂浮的书本，随机抽一张照片'):status;
   }
   function cast(){
     if(phase!=='waiting')return;
     scene.cast();
     music.cast();
+    if(touch)requestAnimationFrame(()=>tracker.prefetch());
   }
   let lastTrace=null;
   function clearWand(){
@@ -2600,6 +2735,8 @@ window.createAlbum = function createAlbum(options){
     handState.textContent=loading?'正在准备…':'请将手放入画面';
     updateHint();
     if(progressOnly)return;
+    scene.setTracking(loading||ready);
+    if(!ready)album.aim(null);
     gestureButton.querySelector('span').textContent=loading?'取消加载':ready?'关闭手势':'开启手势';
     press(gestureButton,ready||loading);
     icon(gestureButton,loading?'close':'hand');
@@ -2610,8 +2747,14 @@ window.createAlbum = function createAlbum(options){
     video:$('video'),onStatus,
     onHand(hand){
       const now=performance.now();
+      if(!hand&&mode==='scatter'&&!guide.open&&tracking==='ready'&&album.missed(now)){
+        previousX=null;
+        candidate=latched='';
+        tipMarker.hidden=true;
+        return;
+      }
       if(!hand||guide.open||now-lastSeen>280){
-        album.aim(null);
+        if(!hand||guide.open||mode!=='scatter')album.aim(null);
         tipMarker.hidden=true;
         handState.textContent='请将手放入画面';
         previousX=null;candidate=latched='';

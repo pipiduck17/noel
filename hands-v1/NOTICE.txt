@@ -2,4 +2,13 @@ Google MediaPipe Tasks Vision 0.10.14 and Hand Landmarker float16 v1
 https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.14
 https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
 Distributed under the Apache License 2.0. See LICENSE.txt.
-The .bin files contain gzip-compressed original WASM or model bytes.
+The WASM files and hand.bin contain gzip-compressed original bytes.
+
+hand-mobile.bin is a modified MediaPipe task built by the Noël project.
+The following two Google MediaPipe Lite models are packaged together:
+https://storage.googleapis.com/mediapipe-assets/palm_detection_lite.tflite
+https://storage.googleapis.com/mediapipe-assets/hand_landmark_lite.tflite
+Each model was modified to include the corresponding TFLite metadata
+and labels from Hand Landmarker float16 v1. The Lite inference graphs
+and weights are unchanged. The resulting task is gzip-compressed.
+See LICENSE.txt for the Apache License 2.0.
