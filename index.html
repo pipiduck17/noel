@@ -73,6 +73,8 @@ button:focus-visible {outline:1px solid currentColor;outline-offset:5px}
   content:"";width:clamp(23px,3vw,52px);height:1px;background:linear-gradient(to right,transparent,var(--accent));opacity:.55
 }
 .greeting p::after,#cast::after {transform:rotate(180deg)}
+.greeting p {white-space:nowrap;gap:min(1.1vw,16px)}
+[data-theme="2"] #wish {letter-spacing:.09em;font-size:clamp(10px,1.15vw,15px)}
 #themes {
   position:absolute;top:calc(44% + min(8.7vw,15.5vh));left:var(--text-x);transform:translate(-50%,-50%);
   display:flex;align-items:center;gap:clamp(14px,2.2vw,42px);white-space:nowrap;
@@ -89,7 +91,21 @@ button:focus-visible {outline:1px solid currentColor;outline-offset:5px}
 #themes [aria-pressed="true"] {color:var(--ink)}
 #themes [aria-pressed="true"] i::before {opacity:.85}
 
+/* Keep the star and a fine thread visible while the inline scene arrives. */
+body {
+  --unit:min(72vh,51.7vw);--star-x:65.4%;
+  --star-y:calc(46.2% - .468 * var(--unit));
+}
+@media(max-height:599px){body {--unit:min(66vh,51.7vw)}}
 #crown {position:absolute;left:var(--star-x);top:var(--star-y);width:78px;height:78px;margin:-39px;border-radius:50%;touch-action:none}
+.first-light {
+  position:absolute;top:50%;left:50%;transform:translateX(-50%);overflow:visible;
+  width:var(--unit);height:auto;pointer-events:none;filter:drop-shadow(0 0 4px var(--accent))
+}
+.thread {stroke-width:1;stroke-dasharray:128 54;opacity:.75;animation:weave 4s linear infinite}
+@keyframes weave {to{stroke-dashoffset:-182}}
+#crown[data-queued] .thread,#experience:has(#cast[data-queued]) .thread {animation-duration:1s}
+[data-scene="ready"] .first-light {display:none}
 [data-phase="waiting"] #crown span {position:absolute;inset:20%;border:1px solid var(--accent);border-radius:50%;animation:ripple 2.7s ease-out infinite;pointer-events:none}
 [data-phase="ready"] #crown {width:62px;height:62px;margin:-31px}
 @keyframes ripple {0%{transform:scale(.54);opacity:0}28%{opacity:.65}100%{transform:scale(1.52);opacity:0}}
@@ -169,6 +185,12 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
 .intro-guide {margin-top:12px}
 @media(max-aspect-ratio: 11/10), (max-width:730px) and (orientation:portrait){
   :root {--left:16px;--dock:2.7vh;--top:12px;--text-x:50%;--wand-size:clamp(17.5px,2.5vh,27.5px)}
+  body {
+    --high:max(21.6vh,109px);--low:calc(100vh - var(--dock) - env(safe-area-inset-bottom) - 127px);
+    --unit:max(110px,min(95.8vw,(var(--low) - var(--high)) * .894));--star-x:50%;
+    --star-y:calc((var(--high) + var(--low)) / 2 - .468 * var(--unit));
+  }
+  @supports(height:100dvh){body {--high:max(21.6dvh,109px);--low:calc(100dvh - var(--dock) - env(safe-area-inset-bottom) - 127px)}}
   .logo {font-size:17px;gap:6px}
   .logo svg {width:25px;height:25px}
   .round {width:34px;height:34px}
@@ -176,7 +198,9 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
   .round svg {width:17px;height:17px}
   #help svg {width:16px;height:16px}
   .greeting {top:max(13.6%,73px);width:min(69vw,34vh)}
-  .greeting p {display:none}
+  .greeting p {position:absolute;width:92vw;left:50%;transform:translateX(-50%);margin-top:1.5%;font-size:clamp(10px,3vw,14px);letter-spacing:.1em;gap:9px}
+  [data-theme="2"] #wish {font-size:clamp(10px,2.9vw,14px);letter-spacing:.05em}
+  .greeting p::before,.greeting p::after {width:6vw}
   #themes {top:auto;bottom:calc(var(--dock) + env(safe-area-inset-bottom) + 73px);gap:5vw;transform:translateX(-50%)}
   #themes button {font-size:clamp(12px,3.6vw,14px);gap:9px;height:44px;letter-spacing:.08em}
   #themes i {width:14px;height:14px}
@@ -320,12 +344,18 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
     <canvas id="sky" aria-hidden="true"></canvas>
     <canvas id="tree" aria-label="点击树顶星施展魔法，点亮后可拖动旋转、滚轮或双指缩放。" role="img"></canvas>
     <canvas id="silk" aria-hidden="true"></canvas>
-    <button id="crown" aria-label="点亮树顶星"><span></span></button>
+    <button id="crown" aria-label="点亮树顶星" onclick="this.dataset.queued='1'">
+      <svg class="first-light" viewBox="-200 0 400 380" aria-hidden="true">
+        <path class="thread" d="M0 5C38 37-64 43-24 66S98 85 37 111S-140 132-49 159S166 179 72 206S-212 229-83 255S238 280 98 308S-215 336-139 359"/>
+        <path fill="currentColor" stroke="none" d="M0-11 2-3 10-3 4 2 6 10 0 5-6 10-4 2-10-3-2-3Z"/>
+      </svg>
+      <span></span>
+    </button>
     <span id="wand" class="emoji" aria-hidden="true"><span>🪄</span></span>
     <header>
       <div class="logo"><svg><use href="#i-snow"/></svg><span>冬夜来信</span></div>
       <nav aria-label="播放与显示">
-        <button id="music" class="round" aria-label="播放音乐" title="播放音乐" aria-pressed="false">
+        <button id="music" class="round" aria-label="暂停音乐" title="暂停音乐" aria-pressed="true">
           <svg><use href="#i-music"/></svg><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </button>
         <button id="help" class="round" aria-label="互动指南" aria-haspopup="dialog" title="互动指南"><svg><use href="#i-help"/></svg></button>
@@ -334,7 +364,7 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
     </header>
     <div class="greeting">
       <h1><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgMTAzMCAxODUiIGZpbGw9IiNmZmYxZDIiIHN0cm9rZT0iI2ZmZjFkMiIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgPHRpdGxlPk1lcnJ5IENocmlzdG1hczwvdGl0bGU+CiAgPGRlZnM+CiAgICA8ZyBpZD0iciI+CiAgICAgIDxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik02LTIzQzExLTQzIDIyLTUzIDI4LTUxTTI2LTUxQzE4LTMyIDMzLTIwIDQzLTMwTDU0LTQ0Ii8+CiAgICAgIDxwYXRoIHN0cm9rZT0ibm9uZSIgZD0iTTEtNTBMMTAtNTJMOC0yTC0xIDBaTTI3LTUyTDM0LTUyUTI1LTM4IDMyLTMwUTIwLTM1IDI3LTUyIi8+CiAgICA8L2c+CiAgICA8ZyBpZD0icyI+CiAgICAgIDxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik0tMTAtMTRDLTMtMjMgMC0zMSAyLTQwIi8+CiAgICAgIDxwYXRoIHN0cm9rZT0ibm9uZSIgZD0iTS0zLTM0Qy0zLTU2IDI1LTU5IDI5LTQ0QzMxLTM4IDI1LTMwIDIwLTMyQzI2LTQwIDI0LTUwIDE2LTUwQzEwLTUwIDUtNDYgNS0zOUM1LTI5IDI3LTI2IDI3LTE0QzI3IDUtOCA5LTgtMTBDLTgtMjEgNC0yMiAzLTE0QzItMTAtNC0xMi00LThDLTMgMyAxOCAyIDE4LTEwQzE4LTIwLTMtMjItMy0zNCIvPgogICAgPC9nPgogIDwvZGVmcz4KICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgwIDEyMSkiPgogICAgPHBhdGggZmlsbD0ibm9uZSIgZD0iTTE0LTExQzcgMyAzMSA1IDQ3LTExQzgzLTQ3IDg1LTk4IDEzNC0xMDdNNzEgMEMxMTMtNTEgMTQwLTExMSAxODEtMTA3TTk4LTFDMTIxLTEgMTQ1LTQgMTYwLTIwIi8+CiAgICA8Y2lyY2xlIGN4PSIxNCIgY3k9Ii04IiByPSIzLjYiLz4KICAgIDxwYXRoIHN0cm9rZT0ibm9uZSIgZD0iTTEzNS0xMDhDMTAyLTkyIDEwMC0yNCA2OSAyQzg5LTI5IDk5LTk3IDEzNS0xMDhNMTgwLTEwOEMxNDgtMTA2IDE0NCAwIDEwMCAwQzEzMy03IDEzOC0xMTAgMTgwLTEwOCIvPgogICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTUzKSBza2V3WCgtMzMpIj4KICAgICAgPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9Im5vbmUiIGQ9Ik05LTIxQzcgMiAyNSA5IDQzLTE1TDQ1LTE0QzI4IDEwIDAgNiAwLTE5QzAtMzYgMTMtNTIgMjYtNTJDNDctNTIgMzYtMjUgOS0yMU05LTIzQzI2LTI1IDM2LTUwIDI2LTUwQzE4LTUwIDExLTM1IDktMjMiLz4KICAgICAgPHBhdGggZmlsbD0ibm9uZSIgZD0iTTQ0LTE0UTUxLTIzIDU2LTM5Ii8+CiAgICAgIDx1c2UgeGxpbms6aHJlZj0iI3IiIHg9IjU0Ii8+CiAgICAgIDx1c2UgeGxpbms6aHJlZj0iI3IiIHg9IjEwNyIvPgogICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxNjApIj4KICAgICAgICA8cGF0aCBzdHJva2U9Im5vbmUiIGQ9Ik0wLTUwTDktNTJDOC0zOCA4LTI0IDgtMTVDOCA5IDMzLTMgMzgtNDJMMzktMjhDMjkgMTQgMCA3IDAtMTNaTTM4LTUwTDQ3LTUyTDQ3IDRDNDcgMzMgMzUgNDggMTMgNDhDMjggNDUgMzggMzMgMzggNFoiLz4KICAgICAgICA8cGF0aCBmaWxsPSJub25lIiBkPSJNNDEgMEM2MS00IDcwLTE0IDgxLTMyIi8+CiAgICAgICAgPHBhdGggc3Ryb2tlPSJub25lIiBkPSJNMTYgNDhDLTEwIDUxLTE2IDE4IDYgMThDLTMgMjctMSA0NiAxOSA0NloiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDIyKSI+CiAgICAgIDxwYXRoIHN0cm9rZT0ibm9uZSIgZD0iTTYzLTQ5Qzk5LTU3IDc3IDIgMzQgMkMtMzMgMiAzMC0xMDggOTAtMTA4QzEzMy0xMDggMTAwLTY3IDc5LTY3QzY0LTY3IDU5LTc0IDYzLTgyQzY1LTU5IDEwNS03NCAxMDUtOTRDMTA1LTEwMiA5OS0xMDYgODktMTA2QzQ2LTEwNi0yMS0xIDM1LTFDNjMtMSA5MC00NiA2My00OSIvPgogICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4Nykgc2tld1goLTMzKSI+CiAgICAgICAgPHBhdGggc3Ryb2tlPSJub25lIiBkPSJNMS0xMDRMMTAtMTA3TDgtMjNDMTYtNTkgNDYtNjEgNDYtMzhMNDUtMTJDNDUgMiA1MSAwIDYxLTE1TDYzLTE0QzUzIDYgMzYgNyAzNi0xMEwzNy0zN0MzNy01NyAxNS00OCA4LTExTDgtMUwtMSAxWiIvPgogICAgICAgIDxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik02Mi0xNFE2OS0yMyA3NC0zOSIvPgogICAgICAgIDx1c2UgeGxpbms6aHJlZj0iI3IiIHg9IjcyIi8+CiAgICAgICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTI1KSI+CiAgICAgICAgICA8cGF0aCBzdHJva2U9Im5vbmUiIGQ9Ik0wLTUwTDktNTJMOC0xM0M4IDMgMTQgMCAyMy0xNUwyNS0xNEMxNCA3LTEgNy0xLTExWiIvPgogICAgICAgICAgPGNpcmNsZSBjeD0iNTMiIGN5PSItNzUiIHI9IjQuMiIgdHJhbnNmb3JtPSJza2V3WCgzMykiLz4KICAgICAgICA8L2c+CiAgICAgICAgPHVzZSB4bGluazpocmVmPSIjcyIgeD0iMTU5Ii8+CiAgICAgICAgPHBhdGggZmlsbD0ibm9uZSIgZD0iTTE2NyAxQzE4OSAxIDE5OS0yMyAyMDYtNDIiLz4KICAgICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyMDMpIj4KICAgICAgICAgIDxwYXRoIHN0cm9rZT0ibm9uZSIgZD0iTTEtNzNMMTAtNzZMOS0xNEM5IDQgMTggMiAzMC0xNUwzMi0xNEMxOCA4IDAgNyAwLTExWiIvPgogICAgICAgICAgPHBhdGggZmlsbD0ibm9uZSIgZD0iTS0xMy00OEwzMC00OSIvPgogICAgICAgIDwvZz4KICAgICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNDQpIj4KICAgICAgICAgIDxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik0tMTAtMTRMMS0zOCIvPgogICAgICAgICAgPHBhdGggc3Ryb2tlPSJub25lIiBkPSJNMC01MEw5LTUyTDgtMjhDMTUtNTYgNDEtNjMgNDEtMzhMNDEtMjZDNTAtNTcgNzQtNjIgNzQtMzhMNzMtMTNDNzMgMyA4MSAxIDkxLTE1TDkzLTE0QzgwIDggNjQgNiA2NC0xMEw2NS0zOEM2NS01OSA0NS00NSA0MS0xMEw0MS0xTDMyIDFMMzItMzhDMzItNTkgMTItNDYgOC0xMEw4LTFMLTEgMVoiLz4KICAgICAgICA8L2c+CiAgICAgICAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzQ2KSI+CiAgICAgICAgICA8cGF0aCBmaWxsPSJub25lIiBkPSJNLTEwLTE0US0zLTI2IDMtMzIiLz4KICAgICAgICAgIDxwYXRoIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSJub25lIiBkPSJNMzctMzdMMzctNTBMNDYtNTJMNDUtMTJDNDUgMyA1MSAwIDYwLTE1TDYyLTE0QzUyIDQgMzYgOSAzNi0xNkMyOCAxNSAwIDMgMC0xN0MwLTQ5IDMyLTY1IDM3LTM3TTM3LTMyQzM3LTYxIDktNTIgOS0xNUM5IDEzIDM3LTEgMzctMzIiLz4KICAgICAgICA8L2c+CiAgICAgICAgPHVzZSB4bGluazpocmVmPSIjcyIgeD0iNDE3Ii8+CiAgICAgICAgPHBhdGggZmlsbD0ibm9uZSIgZD0iTTQyNSAxQzQ1MCAxIDQ1Ny0yNyA0NzEtMzkiLz4KICAgICAgPC9nPgogICAgPC9nPgogIDwvZz4KPC9zdmc+DQo=" alt="Merry Christmas"></h1>
-      <p id="wish">愿相逢如花开，岁岁有期</p>
+      <p id="wish">诞诞的，就会顺顺的🎀</p>
     </div>
     <div id="themes" role="group" aria-label="圣诞树风格">
       <button data-theme="1" aria-pressed="true"><i></i>玫瑰初雪</button>
@@ -355,14 +385,14 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
       <span id="handState"></span>
       <button aria-label="关闭手势" title="关闭手势"><svg><use href="#i-close"/></svg></button>
     </aside>
-    <button id="cast">轻点树顶星，施展魔法</button>
+    <button id="cast" onclick="this.dataset.queued='1'">轻点树顶星，施展魔法</button>
     <div class="dock" hidden>
       <div class="actions">
         <button id="scatter" class="pill" aria-pressed="false"><svg><use href="#i-stars"/></svg><span>散作繁星</span></button>
         <button id="gesture" class="pill primary" aria-pressed="false"><svg><use href="#i-hand"/></svg><span>开启手势</span></button>
         <button id="heart" class="pill" aria-pressed="false"><svg><use href="#i-heart"/></svg><span>缀星成心</span></button>
       </div>
-      <div id="hint"><svg><use href="#i-mouse"/></svg><span id="instruction"></span></div>
+      <div id="hint"><svg><use href="#i-mouse"/></svg><span id="instruction" role="status"></span></div>
     </div>
     <div role="status" id="toast"></div>
   </main>
@@ -387,12 +417,12 @@ dialog {background:linear-gradient(135deg,var(--glass),#0c0b0cee),#161514f5}
     <dl>
       <dt>张开手掌</dt><dd>散作繁星</dd>
       <dt>握紧拳头</dt><dd>星归枝头</dd>
-      <dt>双手或单手比心</dt><dd>缀星成心</dd>
+      <dt>双手比心</dt><dd>缀星成心</dd>
       <dt>食指瞄准再轻点</dt><dd>打开或收起照片</dd>
       <dt>左右移动手掌</dt><dd>旋转星光</dd>
     </dl>
-    <p>点亮圣诞树后，点击「开启手势」并允许摄像头访问。双手比心时，两根食指在上、拇指在下，指尖分别相接。单手比心时，拇指和食指交叉，另外三指收起。保持片刻，让整只手留在画面里。</p>
-    <p>首次使用需联网加载识别模型，画面只在本机处理。</p>
+    <p>点亮圣诞树后，点「开启手势」并允许访问摄像头。让两只手都留在画面里，两根食指向内弯，在上方相接，两根拇指在下方相接，围成一颗心。保持片刻即可。</p>
+    <p>首次使用需联网下载识别模型，浏览器会尝试缓存。摄像头画面只在本机处理。</p>
     <h3>鼠标与触屏</h3>
     <p>拖动旋转，滚轮或双指缩放。轻点任意处可点亮星光，双击可恢复初始视角。</p>
     <button class="pill primary" id="understood">知道了</button>
@@ -513,9 +543,11 @@ window.ChristmasArt = (() => {
       c.fillStyle=g;c.fill();c.strokeStyle='#fffde8';c.lineWidth=1.6;c.stroke();
     }
   }
-  function atlas(theme) {
-    const map=document.createElement('canvas'),c=map.getContext('2d');
-    map.width=map.height=1024;
+  function atlas(theme,map=document.createElement('canvas')) {
+    if(map.width!==1024||map.height!==1024)map.width=map.height=1024;
+    const c=map.getContext('2d');
+    c.setTransform(1,0,0,1,0,0);
+    c.clearRect(0,0,1024,1024);
     for(let k=0;k<6;k++){
       const h=palettes[theme].lights[k];
       function cell(row){
@@ -533,12 +565,16 @@ window.ChristmasArt = (() => {
       disc(c,0,0,7,'#fff');
       cell(3);
       spot([[0,h],[.15,h+'cf'],[.4,h+'64'],[.76,h+'12'],[1,h+'00']]);
-      cell(4);
-      ornament(c,h,k,theme);
-      cell(5);
-      spot([[0,h+'ba'],[.55,h+'c0'],[.79,h+'e5'],[.86,h+'c9'],[1,h+'00']]);
-      cell(6);star(c,h);
-      cell(7);rays(c,h,28,36,59,1.3);rays(c,h,4,63,60,2.5);
+      // Match the active bauble and star tiles in scene.js. Avoid painting
+      // thousands of tiny flecks on ornaments that this theme never uses.
+      if(theme===0||k>=3||(theme===2&&k===0)){
+        cell(4);
+        ornament(c,h,k,theme);
+      }
+      if(theme!==2&&k===0){cell(6);star(c,h)}
+      if(k===(theme===2?5:0)){
+        cell(7);rays(c,h,28,36,59,1.3);rays(c,h,4,63,60,2.5);
+      }
     }
     paintCharms(c,theme);
     // Spare atlas cells for the firework grains and their soft halos.
@@ -550,14 +586,39 @@ window.ChristmasArt = (() => {
     });
     return map;
   }
+  // A single low-amplitude noise tile breaks up gradient bands without
+  // reading every pixel of a high-DPI screen back from the GPU on resize.
+  let grain;
+  function dither(c){
+    if(!grain){
+      grain=document.createElement('canvas');
+      grain.width=grain.height=96;
+      const tile=grain.getContext('2d'),rng=random(593);
+      const img=tile.createImageData(96,96);
+      for(let i=0;i<img.data.length;i+=4){
+        const value=rng()>.5?1:0;
+        img.data[i]=img.data[i+1]=img.data[i+2]=value;
+        img.data[i+3]=255;
+      }
+      tile.putImageData(img,0,0);
+    }
+    c.setTransform(1,0,0,1,0,0);
+    c.globalAlpha=1;
+    c.globalCompositeOperation='lighter';
+    c.fillStyle=c.createPattern(grain,'repeat');
+    c.fillRect(0,0,c.canvas.width,c.canvas.height);
+    c.globalCompositeOperation='source-over';
+  }
   function backdrop(canvas,theme,w,h,x,y,unit){
     const c=canvas.getContext('2d',{alpha:false});
     const rand=random(294);
     const {lights,sky}=palettes[theme];
 
     const dpr=Math.min(1.5,devicePixelRatio,2200/Math.max(w,h));
-    canvas.width=w*dpr;canvas.height=h*dpr;
-    c.scale(dpr,dpr);
+    const width=Math.round(w*dpr),height=Math.round(h*dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
+    c.setTransform(dpr,0,0,dpr,0,0);
     c.fillStyle=sky[0];c.fillRect(0,0,w,h);
     function mist(cx,cy,rx,ry,tint,opacity=1){
       c.save();c.translate(cx,cy);c.scale(rx,ry);
@@ -579,15 +640,7 @@ window.ChristmasArt = (() => {
       c.globalAlpha=(.15+rand()*.55)*(px<.45*w&&py>.28*h&&py<.68*h?.45:1);
       disc(c,px,py,r,lights[i%6]);
     }
-    c.globalAlpha=1;
-    c.globalCompositeOperation='source-over';
-    // A few levels of dither avoid visible bands in the dark gradients.
-    const img=c.getImageData(0,0,canvas.width,canvas.height),pixels=img.data;
-    for(let i=0;i<pixels.length;i+=4){
-      const noise=Math.round((rand()-.5)*2);
-      pixels[i]+=noise;pixels[i+1]+=noise;pixels[i+2]+=noise;
-    }
-    c.putImageData(img,0,0);
+    dither(c);
   }
   return {atlas,backdrop,random};
 })();
@@ -732,13 +785,12 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});
   const ctx=gl?null:canvas.getContext('2d');
   let w,h,x0,y0,unit,dpr,portrait,theme,map,program,texture,buffer,scaleUniform;
-  const data=new Float32Array(5*65000);
-  let count=0;
+  const data=gl?new Float32Array(5*65000):null;
+  let count=0,contextLost=false,painted=false,pending=null;
   function initGL(){
     const shader=(type,code)=>{
       const s=gl.createShader(type);
       gl.shaderSource(s,code);gl.compileShader(s);
-      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
       return s;
     };
     program=gl.createProgram();
@@ -762,7 +814,13 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
         gl_FragColor=texture2D(sprites,uv)*tile.z;
       }`));
     gl.linkProgram(program);
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    // Querying each shader synchronously forces separate GPU round trips.
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
+      for(const s of gl.getAttachedShaders(program)){
+        if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
+      }
+      throw new Error(gl.getProgramInfoLog(program));
+    }
     gl.useProgram(program);
     buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.bufferData(gl.ARRAY_BUFFER,data.byteLength,gl.DYNAMIC_DRAW);
@@ -778,11 +836,16 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   }
+  function uploadAtlas(){
+    if(gl&&!contextLost)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
+  }
   function setTheme(id){
-    theme=id;style=styles[id];map=ChristmasArt.atlas(theme);
-    if(gl) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);
-    if(w) ChristmasArt.backdrop(sky,theme,w,h,x0,y0,unit);
-    buildTree();
+    theme=id;style=styles[id];map=ChristmasArt.atlas(theme,map);
+    uploadAtlas();
+    if(unit) ChristmasArt.backdrop(sky,theme,w,h,x0,y0,unit);
+    lights.length=baubles.length=0;
+    for(const links of needles)links.length=0;
+    pending=buildTree();
   }
   function vertex(x,y,size,id,alpha){
     data[count++]=x;data[count++]=y;data[count++]=size;data[count++]=id;data[count++]=min(1,alpha);
@@ -798,7 +861,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     }
   }
   function commit(additive=true,lines=false){
-    if(!gl)return;
+    if(!gl||!count)return;
     gl.blendFunc(gl.ONE,additive?gl.ONE:gl.ONE_MINUS_SRC_ALPHA);
     gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,count));
     gl.drawArrays(lines?gl.LINES:gl.POINTS,0,count/5);
@@ -806,7 +869,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   }
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight;
-    if(!w||!h) return;
+    if(!w||!h){unit=0;return}
     portrait=matchMedia('(max-aspect-ratio:11/10), (max-width:730px) and (orientation:portrait)').matches;
     x0=w*(portrait ? 0.5:.654);
     if(portrait){
@@ -824,8 +887,11 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     starHitY=y0+starY*unit;
     document.body.style.setProperty('--star-y',starHitY+'px');
     dpr=min(max(devicePixelRatio,gl?1.42:1),gl?2:1.3,2640/max(w,h));
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-    silk.width=canvas.width;silk.height=canvas.height;
+    const width=Math.round(w*dpr),height=Math.round(h*dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
+    if(silk.width!==width)silk.width=width;
+    if(silk.height!==height)silk.height=height;
     pen.setTransform(dpr,0,0,dpr,0,0);
     if(gl){
       gl.viewport(0,0,canvas.width,canvas.height);
@@ -835,8 +901,11 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   }
   if(gl){
     initGL();
-    canvas.addEventListener('webglcontextlost',event=>event.preventDefault());
-    canvas.addEventListener('webglcontextrestored',()=>{initGL();setTheme(theme);resize()});
+    canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      contextLost=false;
+      initGL();uploadAtlas();resize();
+    });
   }
   let resizing;
   window.addEventListener('resize',()=>{clearTimeout(resizing);resizing=setTimeout(resize,80)});
@@ -848,14 +917,14 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   function heartCurve(t){
     return [16*sin(t)**3,13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t)+2];
   }
-  const arc=[0],heartSamples=512;
-  let prev=heartCurve(0);
-  for(let i=1;i<=heartSamples;i++){
-    const next=heartCurve(tau*i/heartSamples);
-    arc.push(arc[i-1]+Math.hypot(next[0]-prev[0],next[1]-prev[1]));
-    prev=next;
+  const heartSamples=512,arc=new Float64Array(heartSamples+1);
+  const curveX=new Float64Array(heartSamples+1),curveY=new Float64Array(heartSamples+1);
+  for(let i=0;i<=heartSamples;i++){
+    const [x,y]=heartCurve(tau*i/heartSamples);
+    curveX[i]=x;curveY[i]=y;
+    if(i)arc[i]=arc[i-1]+Math.hypot(x-curveX[i-1],y-curveY[i-1]);
   }
-  function heartAngle(fraction){
+  function heartIndex(fraction){
     let lo=0,hi=heartSamples;
     const target=fraction*arc[hi];
     while(hi-lo>1){
@@ -863,13 +932,16 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       if(arc[mid]<target)lo=mid;
       else hi=mid;
     }
-    return tau*(lo+(target-arc[lo])/(arc[hi]-arc[lo]))/heartSamples;
+    return lo+(target-arc[lo])/(arc[hi]-arc[lo]);
   }
   function point(x,y,z,size,id,alpha,isBall=false){
-    const a=rand()*tau, arcPos=rand(), b=heartAngle(arcPos);
+    const a=rand()*tau,arcPos=rand(),b=heartIndex(arcPos),i=b|0,t=b-i;
     const r=pow(rand(),.48), q=rand();
     const heartScale=(q<.35?1-rand()**2*.085:sqrt(rand()))*(isBall ? 0.94:1);
-    const [heartX,heartY]=heartCurve(b);
+    // Interpolate the 512 samples instead of allocating an array and
+    // evaluating the full trigonometric curve for every particle.
+    const heartX=curveX[i]+(curveX[i+1]-curveX[i])*t;
+    const heartY=curveY[i]+(curveY[i+1]-curveY[i])*t;
     const hr=heartScale*.0295;
     const p={x,y,z,size,id,alpha,
       hx:hr*heartX,
@@ -883,7 +955,8 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     return p;
   }
   const scale=gl?1:.52;
-  const tint=()=> (theme===2?[1,1,2,2,2,4,1,5,4,0]:[0,0,1,1,2,2,2,3,4,5])[rand()*10|0];
+  const frost=[1,1,2,2,2,4,1,5,4,0],warm=[0,0,1,1,2,2,2,3,4,5];
+  const tint=()=> (theme===2?frost:warm)[rand()*10|0];
   const radius=t=>.005+style.width*pow(max(t,0),theme===2 ? 0.92:1.09);
   const level=t=>t*.879-.449;
   function dust(x,y,z,strength=1){
@@ -895,7 +968,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   // Each pine bough bends under its own weight. Side shoots fork away from
   // its spine, with a dusting of snow on the upper surfaces.
   const needles=[[],[],[]];
-  function pine(){
+  function* pine(){
     const samples=gl?8:5;
     for(let tier=1;tier<=style.tiers;tier++){
       const h=tier/style.tiers, n=Math.round(6+13*h),steps=Math.round(6+10*h);
@@ -941,6 +1014,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
             if(rand()<.3)point(x,y,z,11+rand()*12,21,.8);
           }
         }
+        yield;
       }
     }
   }
@@ -971,7 +1045,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       else commit(true,true);
     }
   }
-  function cloud(){
+  function* cloud(){
     // Each bough carries a central strand and sprays of descending needles.
     for(let ring=0;ring<style.tiers;ring++){
       const end=pow((ring+1)/style.tiers,1.18);
@@ -994,17 +1068,19 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
           if(k===0||k===1)point(x,y,z,27+rand()*41,24+tint(),.041+rand()*.042);
           else dust(x,y,z,shade);
         }
+        yield;
       }
     }
   }
-  function buildTree(){
-    lights.length=baubles.length=0;
-    for(const links of needles)links.length=0;
-    if(theme===2)pine();
-    else cloud();
+  // Generate the tree from the top down, in the order it is revealed.
+  // A theme change simply replaces the pending generator.
+  function* buildTree(){
+    if(theme===2)yield* pine();
+    else yield* cloud();
     for(let i=0;i<scale*1350;i++){
       const t=sqrt(rand()),a=rand()*tau,r=radius(t)*(.96+rand()**3*.46);
       dust(sin(a)*r,level(t)+jitter()*.028,cos(a)*r,.4+rand()*.29);
+      if(i%256===255)yield;
     }
     // Stagger the ribbons around the tree before filling the gaps with baubles.
     if(theme===0){
@@ -1156,10 +1232,10 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       sprite(p.px,p.py,p.size*size,p.id,p.pa);
     }
     const base=y0+.508*unit;
+    const brightness=(.69+.42*clamp((progress-.77)*4))*(1-scatter);
     for(const p of floor){
       const pulse=.73+.26*sin(p.phase+time*1.34);
-      const brightness=.69+.42*clamp((progress-.77)*4);
-      sprite(x0+p.x*unit,base+p.y*unit,p.size*size,p.id,p.alpha*pulse*brightness*(1-scatter));
+      sprite(x0+p.x*unit,base+p.y*unit,p.size*size,p.id,p.alpha*pulse*brightness);
     }
   }
   function drawStar(x,y,size,opacity){
@@ -1233,7 +1309,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
       const a=tree*(.55+.42*z);
       sprite(x,y,(j%3?9:19)*density,j%3?11:19,a);
     }
-    if(theme===0){
+    if(theme===0&&progress>0){
       // Sample more densely on the wider turns so pearls stay evenly spaced.
       const pearls=560;
       for(let j=1;j<=pearls;j++){
@@ -1261,11 +1337,24 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
   let last=0;
   function frame(now){
     requestAnimationFrame(frame);
-    if(document.hidden||!unit||now-last<(reduced&&!bursts.length&&scatter===+(mode==='scatter')&&heart===+(mode==='heart')&&!locked?40:12))return;
+    if(document.hidden||contextLost)return;
+    // A newly opened tab can report zero layout size on its first frame.
+    if(!unit){resize();if(!unit)return}
+    if(painted&&now-last<(reduced&&!bursts.length&&scatter===+(mode==='scatter')&&heart===+(mode==='heart')&&!locked?40:12))return;
+    // The first frame only needs the star and its guide. After it paints,
+    // leave most of each frame for animation, camera work and touch input.
+    if(painted&&pending){
+      const casting=phase==='casting';
+      const deadline=performance.now()+(casting?5:2);
+      let branches=casting?64:32;
+      do {
+        if(pending.next().done){pending=null;break}
+      }while(--branches&&performance.now()<deadline);
+    }
     const dt=min(.07,(now-last)*.001);
     last=now;
     const elapsed=(now-start)*.001;
-    if(phase==='casting'&&elapsed>(reduced ? 0.52:3.69)){
+    if(phase==='casting'&&!pending&&elapsed>(reduced ? 0.52:3.69)){
       phase='ready';onPhase(phase);
     }
     const progress=phase==='waiting'?-.2:phase==='ready'?1.35:
@@ -1307,7 +1396,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
         for(let i=0;i<batch.length;i++){
           const p=batch[i];
           const level=(p.y+.449)/.879;
-          let reveal=clamp((progress-level+.04-.01*p.phase-(balls ? 0.042:0))*7.6);
+          let reveal=phase==='ready'?1:clamp((progress-level+.04-.01*p.phase-(balls ? 0.042:0))*7.6);
           if(reveal<=0){p.pa=0;continue}
           reveal*=reveal*(3-2*reveal);
           const flicker=p.phase+time*p.rate,wave=sin(flicker);
@@ -1316,7 +1405,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
             ((p.sx*sc+p.sz*ss)*extent+wave*.041)*scatter;
           const z=(p.z*c-p.x*s)*spread*tree+(p.hz*hc-p.hx*hs)*heart+((p.sz*sc-p.sx*ss)*.68)*scatter;
           const y=p.y*tree-(1-reveal)*.044+(p.hy*heartFit+wave*.003)*heart+
-            (p.sy+.042*sin(flicker*.6))*scatter+blend*wave*.095;
+            (scatter?(p.sy+.042*sin(flicker*.6))*scatter:0)+blend*wave*.095;
           const depth=z*ct-y*st;
           const f=3.94/(3.94-depth);
           const px=x0+u*f*x,py=y0+u*f*(y*ct+z*st);
@@ -1336,7 +1425,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
             if(theme===1&&(p.id===6||p.id===36))sprite(px,py,p.ps*2.4,28,p.pa*tree*.18);
           } else {
             let sz=p.size*f*density;
-            let alpha=p.alpha*brightness*reveal*(1+sin(PI*reveal)*.7);
+            let alpha=p.alpha*brightness*(reveal===1?1:reveal*(1+sin(PI*reveal)*.7));
             if(heart>0){
               const edge=clamp((p.heartScale-.9)*11);
               const shimmer=.5+.5*cos(tau*(p.arcPos*3-time*.29));
@@ -1392,6 +1481,10 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     if(spark>0)sprite(x0,sy,u*.214,19,spark*.7);
     drawBurst(dt);
     commit();
+    if(!painted){
+      painted=true;
+      document.body.dataset.scene='ready';
+    }
   }
   requestAnimationFrame(frame);
   return {
@@ -1404,7 +1497,7 @@ window.createScene = function createScene(canvas,sky,silk,onPhase,initialTheme,o
     cast(){
       if(phase!=='waiting')return;
       phase='casting';start=performance.now();onPhase(phase);
-      burst(x0,y0+unit*starY,24);
+      if(unit)burst(x0,y0+unit*starY,24);
     },
     setMode(value){
       if(value===mode)return;
@@ -1447,7 +1540,7 @@ window.createMusic = function createMusic() {
   ];
 
   let ctx, master, mix, bell, harp, timer, release;
-  let wanted = false, version = 0, measure = 0, next = 0, lastChime = -1, lastCast = -1;
+  let wanted = false, pendingCast = false, version = 0, measure = 0, next = 0, lastChime = -1, lastCast = -1;
   const frequency = key => 293.6648 * 2 ** (key / 12);
 
   // Synthesize two short samples once. Higher notes naturally decay faster.
@@ -1466,8 +1559,6 @@ window.createMusic = function createMusic() {
   }
 
   function init() {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    ctx = new Audio();
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -1487,9 +1578,6 @@ window.createMusic = function createMusic() {
     }
     room.buffer = impulse;
     mix.connect(room).connect(master);
-    document.addEventListener('visibilitychange', () => {
-      setPlaying(wanted).catch(() => {});
-    });
   }
 
   function play(buf, key, time, level) {
@@ -1533,9 +1621,11 @@ window.createMusic = function createMusic() {
     wanted = !!enabled;
     clearTimeout(release);
     if (!wanted || document.hidden) {
+      pendingCast = false;
       if (!ctx) return;
       clearInterval(timer);
-      master.gain.setTargetAtTime(0, ctx.currentTime, 0.045);
+      timer = null;
+      master?.gain.setTargetAtTime(0, ctx.currentTime, 0.045);
       const suspend = () => {
         if (id === version) ctx.suspend().catch(() => {});
       };
@@ -1544,22 +1634,46 @@ window.createMusic = function createMusic() {
       return;
     }
     try {
-      if (!ctx) init();
-      await ctx.resume();
-      if (id !== version) return;
+      if (!ctx) {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        ctx = new Audio();
+      }
+      if (ctx.state !== 'running') await ctx.resume();
+      if (id !== version || ctx.state !== 'running') return;
+      // Do not synthesize samples or reverb until the browser allows playback.
+      if (!master) init();
       master.gain.setTargetAtTime(1, ctx.currentTime, 0.035);
       clearInterval(timer);
       schedule();
       timer = setInterval(schedule, 300);
+      if (pendingCast) cast();
     } catch (error) {
-      if (id !== version) return;
+      if (id !== version || error.name === 'NotAllowedError') return;
       wanted = false;
       throw error;
     }
   }
 
+  function autoplay(button, onError) {
+    wanted = true;
+    // resume() can reject or remain pending until a genuine user gesture.
+    // Always retry within the event itself, even if an earlier call is pending.
+    function unlock(event) {
+      if (!wanted || document.hidden || (timer && ctx?.state === 'running')) return;
+      if (event && button.contains(event.target)) return;
+      setPlaying(true).catch(onError);
+    }
+    requestAnimationFrame(() => setTimeout(unlock, 0));
+    for (const type of ['touchend', 'click', 'keydown']) {
+      document.addEventListener(type, unlock, {capture:true, passive:true});
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (wanted) setPlaying(true).catch(onError);
+    });
+  }
+
   function sparkle(index) {
-    if (!wanted || document.hidden || ctx?.state !== 'running') return;
+    if (!wanted || !bell || document.hidden || ctx?.state !== 'running') return;
     const now = ctx.currentTime;
     if (now - lastChime < 0.24) return;
     lastChime = now;
@@ -1570,7 +1684,9 @@ window.createMusic = function createMusic() {
   }
 
   function cast() {
-    if (!wanted || document.hidden || ctx?.state !== 'running') return;
+    if (!wanted || document.hidden) return;
+    pendingCast = !bell || ctx?.state !== 'running';
+    if (pendingCast) return;
     const now = ctx.currentTime;
     if (now - lastCast < 0.75) return;
     lastCast = now;
@@ -1581,45 +1697,153 @@ window.createMusic = function createMusic() {
     });
   }
 
-  return {setPlaying, sparkle, cast};
+  return {autoplay, setPlaying, sparkle, cast};
 };
 
 ;
 (() => {
   'use strict';
 
-  // The runtime and model are fetched only after camera permission is granted.
-  const vision = '@mediapipe/tasks-vision@0.10.14';
-  const model = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-  const mirror = 'https://cdn.jsdelivr.net/npm/ptmaker-vision-models@1.0.0/hand_landmarker.task';
-  const integrity = 'sha256-+8KjAIDDxVcJO13fwzRpgTLrNBBEzO4yLM+LzzYHzeE=';
+  // Only a click on “开启手势” starts downloads. All sources must yield the
+  // same upstream bytes, including the loader that MediaPipe runs as a script.
+  const cdn = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/';
+  const digests = {
+    'hand.bin': '+8KjAIDDxVcJO13fwzRpgTLrNBBEzO4yLM+LzzYHzeE=',
+    'vision.js': '538oH5YZFQ2TcCPDVbrhcOkSDjueQ/HiOip77gcZdmk=',
+    'vision_wasm_internal.js': 'lEDPDMDOohgA4xWB7DKu7cxfv530UJeWu8fT+Z5Sq5w=',
+    'vision_wasm_internal.bin': '+CqObAXgikTMn55+xfhFk1vLsbFQDr6ML0gS+04pF9w=',
+    'vision_wasm_nosimd_internal.js': 'q+m2++r4b8tTpe3OOSbILMsGGeGP7U2dnOVh7n9V4FQ=',
+    'vision_wasm_nosimd_internal.bin': 'OLYf6rL9eTTgXL6faLqjCJeKXjt/hcGRO7iuibjvi5c='
+  };
+  async function checked(name, bytes) {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    if (btoa(String.fromCharCode(...hash)) !== digests[name]) throw Error('Invalid ' + name);
+    return bytes;
+  }
 
-  async function loadModel(signal) {
-    // Both sources must match the official float16 v1 bundle byte for byte.
-    const download = async url => {
-      const response = await fetch(url, { signal, integrity });
-      if (!response.ok) throw new Error('Model unavailable');
-      return new Uint8Array(await response.arrayBuffer());
-    };
+  // Measure stalls instead of timing out a slow connection that is still
+  // receiving data. Cancellation also interrupts a stalled mirror request.
+  async function download(url, compressed, signal, progress) {
+    const request = new AbortController();
+    const abort = () => request.abort();
+    let timer;
+    const heartbeat = () => { clearTimeout(timer); timer = setTimeout(abort, 12000); };
+    signal.addEventListener('abort', abort, {once:true});
     try {
-      return await download(mirror);
-    } catch (error) {
-      if (signal.aborted) throw error;
-      return download(model);
+      heartbeat();
+      const response = await fetch(url, {signal:request.signal, cache:'force-cache'});
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      const length = Number(response.headers.get('Content-Length'));
+      let stream = response.body;
+      if (stream && typeof TransformStream === 'function') {
+        let count = 0;
+        stream = stream.pipeThrough(new TransformStream({
+          transform(chunk, controller) {
+            heartbeat();
+            count += chunk.byteLength;
+            if (length) progress(Math.min(.98, count / length));
+            controller.enqueue(chunk);
+          }
+        }));
+      }
+      if (compressed) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+      return await (stream ? new Response(stream) : response).arrayBuffer();
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abort);
     }
   }
 
-  async function loadRuntime() {
-    const load = async base => {
-      const { HandLandmarker, FilesetResolver } = await import(base + '/vision_bundle.mjs');
-      const files = await FilesetResolver.forVisionTasks(base + '/wasm');
-      return { HandLandmarker, files };
-    };
+  async function asset(name, signal, progress) {
+    const base = /^\/noel(?:\/|$)/.test(location.pathname) ? '/noel/' : './';
+    const key = new URL(base + 'hands-v1/' + name, location.href).href;
+    const binary = name.endsWith('.bin');
+    let cache;
     try {
-      return await load('https://cdn.jsdelivr.net/npm/' + vision);
-    } catch {
-      return load('https://unpkg.com/' + vision);
+      cache = await window.caches?.open('noel-hands-v1');
+      const cached = await cache?.match(key);
+      if (cached) {
+        const bytes = await checked(name, await cached.arrayBuffer());
+        progress(1);
+        return bytes;
+      }
+    } catch { /* Storage may be unavailable in private browsing. */ }
+    const candidates = [];
+    if (location.protocol !== 'file:' && (!binary || typeof DecompressionStream === 'function')) {
+      candidates.push([key, binary]);
     }
+    if (name === 'hand.bin') {
+      candidates.push(['https://cdn.jsdelivr.net/npm/ptmaker-vision-models@1.0.0/hand_landmarker.task'],
+        ['https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task']);
+    } else {
+      const file = name === 'vision.js' ? 'vision_bundle.mjs' : 'wasm/' + name.replace('.bin', '.wasm');
+      candidates.push([cdn + file], [cdn.replace('cdn.jsdelivr.net/npm', 'unpkg.com') + file]);
+    }
+    for (const [url, compressed] of candidates) {
+      if (signal.aborted) throw Error('Cancelled');
+      try {
+        const bytes = await checked(name, await download(url, compressed, signal, progress));
+        progress(1);
+        if (cache) cache.put(key, new Response(bytes)).catch(() => {});
+        return bytes;
+      } catch (error) {
+        if (signal.aborted) throw error;
+      }
+    }
+    throw Error('Unavailable: ' + name);
+  }
+
+  const blobURL = (bytes, type='text/javascript') => URL.createObjectURL(new Blob([bytes], {type}));
+  let runtime;
+  async function files(signal, progress) {
+    if (!runtime) {
+      const url = blobURL(await asset('vision.js', signal, n => progress(n * .02)));
+      try { runtime = await import(url); }
+      finally { URL.revokeObjectURL(url); }
+    }
+    const paths = await runtime.FilesetResolver.forVisionTasks('wasm');
+    const name = paths.wasmLoaderPath.split('/').pop().slice(0, -3);
+    return Promise.all([
+      asset(name + '.js', signal, () => {}),
+      asset(name + '.bin', signal, value => progress(.02 + .98 * value))
+    ]);
+  }
+
+  // The Emscripten loader uses a global factory, so two creations must never
+  // overlap, even if a user cancels and immediately starts a second session.
+  let initializing = Promise.resolve();
+  async function createDetector(signal, notify) {
+    let modelPart = 0, runtimePart = 0, percent = -1;
+    function update() {
+      const value = Math.floor(modelPart * 65 + runtimePart * 34);
+      if (value <= percent) return;
+      percent = value;
+      notify('正在加载手势识别 ' + percent + '%');
+    }
+    const [model, [script, wasm]] = await Promise.all([
+      asset('hand.bin', signal, n => { modelPart = n; update(); }),
+      files(signal, n => { runtimePart = n; update(); })
+    ]);
+    notify('正在初始化手势识别…', true);
+    const task = initializing.then(async () => {
+      if (signal.aborted) return;
+      const wasmLoaderPath = blobURL(script), wasmBinaryPath = blobURL(wasm, 'application/wasm');
+      try {
+        const canvas = document.createElement('canvas');
+        return await runtime.HandLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
+          baseOptions:{modelAssetBuffer:new Uint8Array(model)}, canvas, runningMode:'VIDEO', numHands:2,
+          // The two palms partially occlude each other when the fingertips meet.
+          minHandDetectionConfidence:.34, minHandPresenceConfidence:.35, minTrackingConfidence:.45
+        });
+      } catch (error) {
+        throw Error('init', {cause:error});
+      } finally {
+        URL.revokeObjectURL(wasmLoaderPath);
+        URL.revokeObjectURL(wasmBinaryPath);
+      }
+    });
+    initializing = task.then(() => {}, () => {});
+    return task;
   }
 
   const clamp = n => Math.min(1, Math.max(0, n));
@@ -1631,18 +1855,32 @@ window.createMusic = function createMusic() {
   // World landmarks have a separate origin for each hand. Compare both
   // hands in the same aspect-corrected video plane, in either order.
   function pairedHeart(a, b) {
-    const width = Math.abs(center(a, 'x') - center(b, 'x'));
+    const ax = center(a, 'x'), bx = center(b, 'x');
+    const width = Math.abs(ax - bx);
     const scale = (palmSpan(a) + palmSpan(b)) / 2;
     if (scale < .01 || width < 1.1 * scale) return false;
-    const reach = Math.min(.92 * scale, .48 * width);
+    // Allow a little separation or overlap when the two tips occlude each other.
+    const reach = Math.min(.52 * scale, .25 * width);
     if (span(a[8], b[8]) > reach || span(a[4], b[4]) > reach) return false;
-    const midX = (center(a, 'x') + center(b, 'x')) / 2;
+    const midX = (ax + bx) / 2;
     const inMiddle = i => Math.abs((a[i].x + b[i].x) / 2 - midX) < .28 * width;
     const height = (a[4].y + b[4].y - a[8].y - b[8].y) / 2;
     // Both thumbs meet below both index tips, leaving an opening between them.
-    return inMiddle(4) && inMiddle(8) && a[4].y > a[8].y && b[4].y > b[8].y &&
-      height > Math.max(.53 * scale, .22 * width) &&
-      Math.abs(a[4].x + b[4].x - a[8].x - b[8].x) < 1.6 * height;
+    if (!inMiddle(4) || !inMiddle(8) || a[4].y <= a[8].y || b[4].y <= b[8].y ||
+        height < Math.max(.45 * scale, .18 * width) ||
+        Math.abs(a[4].x + b[4].x - a[8].x - b[8].x) > 1.6 * height) return false;
+
+    // Each index curves inward over the opening. Measure the knuckles' lift
+    // from the base-to-tip line so a tilted heart still has two rounded lobes.
+    const arches = (hand, inward) => {
+      const base = hand[5], tip = hand[8];
+      const dx = tip.x - base.x, dy = tip.y - base.y;
+      const lift = p => inward * (dy * (p.x - base.x) - dx * (p.y - base.y));
+      return inward * dx > .2 * scale &&
+        Math.max(lift(hand[6]), lift(hand[7])) > .06 * scale * span(base, tip);
+    };
+    const inward = ax < bx ? 1 : -1;
+    return arches(a, inward) && arches(b, -inward);
   }
 
   function classify(result, aspect) {
@@ -1666,21 +1904,12 @@ window.createMusic = function createMusic() {
     const openness = (extension(8) + extension(12) + extension(16) + extension(20)) / 4;
     const indexCurl = curl(8), indexDepth = ((p[5].z ?? 0) - (p[8].z ?? 0)) / size;
     const othersFolded = [12, 16, 20].every(tip => curl(tip) > .43 || extension(tip) < .4);
-    const gap = distance(4, 8) / size;
     const hands = result.landmarks.length;
     let gesture = 'neutral';
     if (hands === 2) {
       if (pairedHeart(projected, plane(result.landmarks[1]))) gesture = 'heart';
     } else if (othersFolded) {
-      // In a finger heart the thumb rises above the index knuckle and
-      // crosses the index near its nail. A tucked thumb cannot trigger it.
-      const side = i => (projected[8].x - projected[5].x) * (projected[i].y - projected[5].y)
-        - (projected[8].y - projected[5].y) * (projected[i].x - projected[5].x);
-      const crossed = side(2) * side(4) <= 0 || span(projected[4], projected[7]) < .23 * palmScale;
-      const raised = distance(0, 4) > distance(0, 5) + .08 * size &&
-        distance(0, 8) > distance(0, 5) + .18 * size;
-      if (raised && crossed && gap < .57 && distance(4, 7) < .43 * size) gesture = 'heart';
-      else if (indexCurl < .36 && extension(8) > .27) gesture = 'point';
+      if (indexCurl < .36 && extension(8) > .27) gesture = 'point';
       // A clicking finger can bend while its tip still stands clear of the palm.
       else if (indexCurl > .48 && openness < .21 && distance(0, 8) < distance(0, 5) + .3 * size) gesture = 'fist';
     } else if (openness > .81) gesture = 'open';
@@ -1703,42 +1932,46 @@ window.createMusic = function createMusic() {
     NotReadableError: '摄像头可能被占用，请稍后重试'
   };
   const release = stream => stream?.getTracks().forEach(track => track.stop());
-
+  const dispose = detector => {
+    try { detector?.close(); } catch { /* The graphics context may already be gone. */ }
+  };
   window.createHandTracker = ({ video, onStatus, onHand }) => {
-    let active = null;
+    let active = null, warm = null, expiry;
+    function evict() {
+      clearTimeout(expiry);
+      dispose(warm);
+      warm = null;
+    }
     function stop(message) {
       if (!active) return;
       const s = active;
       active = null;
-      window.removeEventListener('pagehide', hide);
-      clearTimeout(s.timer);
+      clearTimeout(s.cameraTimer);
+      clearTimeout(s.initTimer);
       cancelAnimationFrame(s.frame);
       s.controller.abort();
       release(s.stream);
       video.pause();
       video.srcObject = null;
-      try { s.detector?.close(); } catch { /* The graphics context may already be gone. */ }
+      // Release the camera immediately, but retain the initialized model
+      // briefly when toggling gestures on the same page.
+      if (!message && s.ready) {
+        warm = s.detector;
+        expiry = setTimeout(evict, 90000);
+      } else dispose(s.detector);
       onHand(null);
       onStatus(message ? 'error' : 'off', message);
     }
-    const hide = () => stop();
+    window.addEventListener('pagehide', () => { stop(); evict(); });
 
-    async function start() {
-      if (active) return;
-      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        onStatus('error', window.isSecureContext ? '浏览器不支持摄像头' : '请通过 HTTPS 或 localhost 打开网站');
-        return;
-      }
-      // Using a session object prevents an old permission prompt or a late
-      // model from claiming the video element after the user has switched off.
-      const s = active = { controller: new AbortController() };
-      window.addEventListener('pagehide', hide);
-      onStatus('loading');
-      s.timer = setTimeout(() => stop('摄像头启动超时，请检查权限后重试'), 30000);
+    async function openCamera(s) {
+      s.cameraTimer = setTimeout(() => {
+        if (active === s) stop('摄像头启动超时，请检查浏览器权限');
+      }, 35000);
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
+          video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24}},
+          audio:false
         });
         if (active !== s) return release(stream);
         s.stream = stream;
@@ -1748,48 +1981,108 @@ window.createMusic = function createMusic() {
         video.muted = true;
         video.playsInline = true;
         video.srcObject = stream;
+        onStatus('loading', s.progress, true);
         await video.play();
+        clearTimeout(s.cameraTimer);
       } catch (error) {
-        if (active === s) stop(cameraErrors[error.name] || '无法开启摄像头，请稍后重试');
+        if (active === s) stop(cameraErrors[error.name] || '摄像头无法播放，请用系统浏览器打开后重试');
+      }
+    }
+
+    async function prepare(s) {
+      if (warm) {
+        clearTimeout(expiry);
+        s.detector = warm;
+        warm = null;
         return;
       }
-      if (active !== s) return;
-      clearTimeout(s.timer);
-      s.timer = setTimeout(() => stop('手势识别加载超时，请检查网络后重试'), 30000);
       try {
-        const [{ HandLandmarker, files }, modelAssetBuffer] = await Promise.all([
-          loadRuntime(), loadModel(s.controller.signal)
-        ]);
-        if (active !== s) return;
-        const detector = await HandLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetBuffer }, runningMode: 'VIDEO', numHands: 2
+        const detector = await createDetector(s.controller.signal, (message, initializing) => {
+          if (active !== s) return;
+          s.progress = message;
+          if (initializing) {
+            s.initTimer = setTimeout(() => {
+              if (active === s) stop('初始化超时，请关闭其他使用相机的页面后重试');
+            }, 25000);
+          }
+          if (s.stream) onStatus('loading', message, true);
         });
-        if (active !== s) return detector.close();
+        if (active !== s) return dispose(detector);
+        clearTimeout(s.initTimer);
         s.detector = detector;
-      } catch {
-        if (active === s) stop('手势识别加载失败，请检查网络和浏览器支持');
+      } catch (error) {
+        if (active === s) stop(error.message === 'init' ?
+          '手势引擎初始化失败，请用支持 WebGL 的新版 Safari 或 Chrome 打开' :
+          '手势资源下载失败，请检查网络并重新开启手势');
+      }
+    }
+
+    async function start() {
+      if (active) return;
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        onStatus('error', window.isSecureContext ? '浏览器不支持摄像头，请用 Safari 或 Chrome 打开' : '请通过 HTTPS 或 localhost 打开网站');
         return;
       }
-      clearTimeout(s.timer);
+      if (typeof WebAssembly === 'undefined' || !window.crypto?.subtle) {
+        onStatus('error', '浏览器缺少手势识别支持，请升级 Safari 或 Chrome');
+        return;
+      }
+      const s = active = {controller:new AbortController(), progress:'正在准备手势识别…'};
+      onStatus('loading', '正在请求摄像头权限…');
+      await Promise.all([openCamera(s), prepare(s)]);
+      if (active !== s) return;
+      s.ready = true;
       onStatus('ready');
       let previousTime = -1, lastSample = -Infinity;
+      let mirror = false, pen, lastFlip = -Infinity;
+      const interval = matchMedia('(pointer:coarse)').matches ? 66 : 48;
       function sample(now) {
         if (active !== s) return;
         s.frame = requestAnimationFrame(sample);
-        // Leave time for rendering and never process a decoded frame twice.
-        if (video.readyState < 2 || now - lastSample < 42 || video.currentTime === previousTime) return;
+        if (video.readyState < 2 || !video.videoWidth || !video.videoHeight ||
+            now - lastSample < interval || video.currentTime === previousTime) return;
         previousTime = video.currentTime;
         lastSample = now;
         try {
-          const result = s.detector.detectForVideo(video, now);
-          onHand(classify(result, video.videoWidth / video.videoHeight));
+          const w = video.videoWidth, h = video.videoHeight;
+          let input = video;
+          if (mirror) {
+            pen ??= document.createElement('canvas').getContext('2d');
+            input = pen.canvas;
+            if (input.width !== w || input.height !== h) {
+              input.width = w;
+              input.height = h;
+            }
+            pen.setTransform(-1,0,0,1,w,0);
+            pen.drawImage(video,0,0,w,h);
+          }
+          const result = s.detector.detectForVideo(input, now);
+          const hand = classify(result, w / h);
+          if (mirror && hand) {
+            hand.x = 1 - hand.x;
+            hand.tipX = 1 - hand.tipX;
+          }
+          // With touching fingertips MediaPipe sometimes finds only one side.
+          // Retry from the opposite view on a later frame. Never infer the
+          // missing hand or merge detections from two different frames.
+          if (hand?.hands === 1 && now - lastFlip > 600) {
+            const p = result.landmarks[0], size = hand.palmScale;
+            if (Math.abs(p[8].x - p[0].x) > .55 * size &&
+                Math.abs(p[4].x - p[8].x) < .7 * size &&
+                (p[4].y - p[8].y) * h / w > .4 * size && p[6].y < p[8].y) {
+              mirror = !mirror;
+              lastFlip = now;
+            } else mirror = false;
+          }
+          if (!hand) mirror = false;
+          onHand(hand);
         } catch {
           stop('手势识别已中断，请重新开启');
         }
       }
       if (active === s) s.frame = requestAnimationFrame(sample);
     }
-    return { start, stop: hide };
+    return {start, stop:() => stop()};
   };
 })();
 
@@ -2091,8 +2384,8 @@ window.createAlbum = function createAlbum(options){
   const $=s=>document.querySelector(s);
   const canvas=$('#tree'),music=createMusic();
   const wand=$('#wand'),crown=$('#crown');
-  let phase='waiting',mode='tree',playing=false,tracking='off',theme=Number(document.body.dataset.theme);
-  const wishes=['愿满天星光，照亮你前程','愿相逢如花开，岁岁有期','愿灯下有闲，身边有人'];
+  let phase='waiting',mode='tree',playing=true,tracking='off',theme=Number(document.body.dataset.theme);
+  const wishes=['鸡公煲鸡公煲，经过我的胃🎄',$('#wish').textContent,'愿望已经报上去了，剩下的交给圣诞老人🎅'];
   const scene=createScene(canvas,$('#sky'),$('#silk'),state=>{
     phase=document.body.dataset.phase=state;
     clearWand();
@@ -2119,9 +2412,10 @@ window.createAlbum = function createAlbum(options){
     scene.burst(x,y,22);
     music.sparkle(3);
   }});
+  let loadingHint='';
   function updateHint(){
-    const status=tracking==='loading'?'正在启动摄像头和手势识别…':
-      tracking==='ready'?'张手散开　·　握拳聚拢　·　比心变爱心':instructions;
+    const status=tracking==='loading'?loadingHint:
+      tracking==='ready'?'张手散开　·　握拳聚拢　·　双手比心':instructions;
     $('#instruction').textContent=mode==='scatter'&&tracking!=='loading'?
       (tracking==='ready'?'食指瞄准书本　·　弯一下再伸直　·　握拳返回':'轻点漂浮的书本，随机抽一张照片'):status;
   }
@@ -2155,6 +2449,7 @@ window.createAlbum = function createAlbum(options){
     if(phase==='ready')scene.restart();
     cast();
   };
+  if(crown.dataset.queued||$('#cast').dataset.queued)cast();
   function changeShape(value){
     if(mode===value) return;
     mode=value;
@@ -2192,12 +2487,20 @@ window.createAlbum = function createAlbum(options){
       music.sparkle(i);
     };
   });
-  $('#music').onclick=async()=>{
-    playing=!playing;
-    try{await music.setPlaying(playing)}
-    catch{playing=false;toast('当前浏览器暂时无法播放音乐')}
-    press($('#music'),playing);
-    label($('#music'),playing?'暂停音乐':'播放音乐');
+  const musicButton=$('#music');
+  function musicState(enabled){
+    playing=enabled;
+    press(musicButton,playing);
+    label(musicButton,playing?'暂停音乐':'播放音乐');
+  }
+  function musicError(){
+    musicState(false);
+    toast('当前浏览器暂时无法播放音乐');
+  }
+  music.autoplay(musicButton,musicError);
+  musicButton.onclick=()=>{
+    musicState(!playing);
+    music.setPlaying(playing).catch(musicError);
   };
   const fullscreen=$('#fullscreen');
   if(!document.fullscreenEnabled)fullscreen.hidden=true;
@@ -2286,19 +2589,22 @@ window.createAlbum = function createAlbum(options){
   const camera=$('#camera'),gestureButton=$('#gesture'),tipMarker=$('#tipMarker');
   const handState=$('#handState');
   const poses={open:'scatter',fist:'tree',heart:'heart'};
-  const labels={open:'张开手掌',fist:'握拳',heart:'比心',point:'伸出食指',neutral:'已识别手掌'};
+  const labels={open:'张开手掌',fist:'握拳',heart:'双手比心',point:'伸出食指',neutral:'已识别手掌'};
   let previousX=null,candidate='',since=0,latched='',lastSeen=0;
-  function onStatus(state,message){
+  function onStatus(state,message,preview=false){
+    const progressOnly=tracking==='loading'&&state==='loading';
     tracking=state;
     const loading=state==='loading',ready=state==='ready';
-    camera.hidden=!ready;
+    camera.hidden=!ready&&!preview;
+    loadingHint=loading?message:'';
+    handState.textContent=loading?'正在准备…':'请将手放入画面';
+    updateHint();
+    if(progressOnly)return;
     gestureButton.querySelector('span').textContent=loading?'取消加载':ready?'关闭手势':'开启手势';
     press(gestureButton,ready||loading);
     icon(gestureButton,loading?'close':'hand');
     icon($('#hint'),loading||ready||touch?'hand':'mouse');
-    updateHint();
-    handState.textContent='请将手放入画面';
-    if(message)toast(message,4200);
+    if(state==='error')toast(message,4800);
   }
   const tracker=createHandTracker({
     video:$('video'),onStatus,
@@ -2328,10 +2634,10 @@ window.createAlbum = function createAlbum(options){
       }else previousX=x;
       if(gesture!==candidate){since=now;candidate=gesture}
       const returning=mode==='scatter'&&gesture==='fist';
-      handState.textContent=prompt||(hands===2&&gesture!=='heart'?'双手指尖相对':
+      handState.textContent=prompt||(hands===2&&gesture!=='heart'?'食指上，拇指下':
         returning?'保持握拳返回':labels[gesture]);
       // A brief curl can look like a fist. Give the tap time to complete.
-      const hold=returning?630:gesture==='heart'?180:160;
+      const hold=returning?630:gesture==='heart'?260:160;
       if(now-since<hold||candidate===latched)return;
       latched=candidate;
       if(phase==='ready'&&poses[candidate])changeShape(poses[candidate]);

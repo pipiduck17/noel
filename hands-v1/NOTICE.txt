@@ -1,0 +1,5 @@
+Google MediaPipe Tasks Vision 0.10.14 and Hand Landmarker float16 v1
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.14
+https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+Distributed under the Apache License 2.0. See LICENSE.txt.
+The .bin files contain gzip-compressed original WASM or model bytes.
